@@ -28,7 +28,7 @@ final class ContentRegression {
     Item board = ModItems.CONTROL_BOARD.get();
     Item core = ModItems.PORTAL_CORE.get();
     Item cooling = ModItems.COOLING_UNIT.get();
-    Item shell = ModItems.PORTALIX_SHELL.get();
+    Item shell = ModItems.PORTAL_GUN_SHELL.get();
     Item blackHole = ModItems.MINIATURE_BLACK_HOLE.get();
     craft(world, board, Items.AIR, Items.COPPER_INGOT, Items.AIR,
         Items.REDSTONE, Items.QUARTZ, Items.REDSTONE, Items.AIR, Items.COPPER_INGOT, Items.AIR);

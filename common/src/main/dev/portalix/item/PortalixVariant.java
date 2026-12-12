@@ -9,8 +9,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 public enum PortalixVariant {
-  STANDARD("standard", "", "portalix"),
-  POTATO("standard", "", "potato_portalix"),
+  STANDARD("standard", "", "portal_gun"),
+  POTATO("standard", "", "potato_portal_gun"),
   ORANGE("orange"),
   BLUE("blue"),
   GREEN("green"),
@@ -23,7 +23,7 @@ public enum PortalixVariant {
   private final Identifier itemId;
 
   PortalixVariant(String palette) {
-    this(palette, "_" + palette, palette + "_portalix");
+    this(palette, "_" + palette, palette + "_portal_gun");
   }
 
   PortalixVariant(String palette, String skin, String itemName) {

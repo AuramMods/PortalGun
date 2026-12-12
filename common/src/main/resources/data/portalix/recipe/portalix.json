@@ -10,11 +10,11 @@
     "C": "portalix:cooling_unit",
     "K": "portalix:portal_core",
     "H": "portalix:miniature_black_hole",
-    "S": "portalix:portalix_shell",
+    "S": "portalix:portal_gun_shell",
     "B": "portalix:control_board"
   },
   "result": {
-    "id": "portalix:portalix",
+    "id": "portalix:portal_gun",
     "count": 1
   }
 }

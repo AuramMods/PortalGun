@@ -18,5 +18,7 @@ public interface RegistryPlatform {
   <T, R extends T> Supplier<R> register(
       ResourceKey<? extends Registry<T>> registry, Identifier id, Supplier<R> factory);
 
+  void addItemAlias(Identifier previous, Identifier current);
+
   void appendItems(ResourceKey<CreativeModeTab> tab, List<Supplier<Item>> items);
 }

@@ -15,7 +15,7 @@ public final class ModItems {
   private static final Map<PortalixVariant, Supplier<Item>> GUNS = registerGuns();
   public static final Supplier<Item> CONTROL_BOARD = register("control_board");
   public static final Supplier<Item> PORTAL_CORE = register("portal_core");
-  public static final Supplier<Item> PORTALIX_SHELL = register("portalix_shell");
+  public static final Supplier<Item> PORTAL_GUN_SHELL = register("portal_gun_shell");
   public static final Supplier<Item> MINIATURE_BLACK_HOLE = register("miniature_black_hole");
   public static final Supplier<Item> COOLING_UNIT = register("cooling_unit");
   public static final Supplier<Item> AI_MODULE = register("ai_module");
@@ -45,14 +45,26 @@ public final class ModItems {
   }
 
   public static void initialize() {
-    RegistryPlatform.INSTANCE.appendItems(
+    // Old stacks resolve to the current items and serialize with their new IDs on the next save.
+    var platform = RegistryPlatform.INSTANCE;
+    platform.addItemAlias(PortalixMod.id("portalix"), PortalixVariant.STANDARD.itemId());
+    platform.addItemAlias(PortalixMod.id("potato_portalix"), PortalixVariant.POTATO.itemId());
+    platform.addItemAlias(PortalixMod.id("orange_portalix"), PortalixVariant.ORANGE.itemId());
+    platform.addItemAlias(PortalixMod.id("blue_portalix"), PortalixVariant.BLUE.itemId());
+    platform.addItemAlias(PortalixMod.id("green_portalix"), PortalixVariant.GREEN.itemId());
+    platform.addItemAlias(PortalixMod.id("amethyst_portalix"), PortalixVariant.AMETHYST.itemId());
+    platform.addItemAlias(PortalixMod.id("neon_portalix"), PortalixVariant.NEON.itemId());
+    platform.addItemAlias(PortalixMod.id("monochrome_portalix"), PortalixVariant.MONOCHROME.itemId());
+    platform.addItemAlias(PortalixMod.id("portalix_shell"), PortalixMod.id("portal_gun_shell"));
+
+    platform.appendItems(
         ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("tools_and_utilities")),
         List.copyOf(GUNS.values()));
-    RegistryPlatform.INSTANCE.appendItems(
+    platform.appendItems(
         ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("ingredients")),
-        List.of(CONTROL_BOARD, PORTALIX_SHELL, PORTAL_CORE, MINIATURE_BLACK_HOLE,
+        List.of(CONTROL_BOARD, PORTAL_GUN_SHELL, PORTAL_CORE, MINIATURE_BLACK_HOLE,
             COOLING_UNIT, AI_MODULE, POTATOS));
   }
 }

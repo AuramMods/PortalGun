@@ -23,11 +23,11 @@ import org.slf4j.Logger;
 final class GunAccessCommands {
   private static final Logger LOGGER = LogUtils.getLogger();
   private static final SimpleCommandExceptionType UNAVAILABLE = new SimpleCommandExceptionType(
-      Component.translatableWithFallback("commands.portalix.access.unavailable", "Portalix access settings are unavailable."));
+      Component.translatableWithFallback("commands.portalix.access.unavailable", "Portal gun access settings are unavailable."));
   private static final SimpleCommandExceptionType SAVE_FAILED = new SimpleCommandExceptionType(
-      Component.translatableWithFallback("commands.portalix.access.save_failed", "Could not save Portalix access settings. See the server log."));
+      Component.translatableWithFallback("commands.portalix.access.save_failed", "Could not save portal gun access settings. See the server log."));
   private static final SimpleCommandExceptionType NOT_TRUSTED = new SimpleCommandExceptionType(
-      Component.translatableWithFallback("commands.portalix.access.not_trusted", "That player is not on the Portalix allowlist."));
+      Component.translatableWithFallback("commands.portalix.access.not_trusted", "That player is not on the portal gun allowlist."));
   private static final SimpleCommandExceptionType AMBIGUOUS_PLAYER = new SimpleCommandExceptionType(
       Component.translatableWithFallback("commands.portalix.access.ambiguous", "Multiple allowlist entries have that name. Use the player's UUID."));
 
@@ -68,8 +68,8 @@ final class GunAccessCommands {
 
   private static int showMode(CommandSourceStack source) throws CommandSyntaxException {
     var mode = access(source).restricted()
-        ? Component.translatableWithFallback("commands.portalix.access.mode.restricted", "Only operators and allowlisted players can use the Portalix gun.")
-        : Component.translatableWithFallback("commands.portalix.access.mode.all", "All players can use the Portalix gun.");
+        ? Component.translatableWithFallback("commands.portalix.access.mode.restricted", "Only operators and allowlisted players can use the portal gun.")
+        : Component.translatableWithFallback("commands.portalix.access.mode.all", "All players can use the portal gun.");
     source.sendSuccess(() -> mode, false);
     return 1;
   }
@@ -88,8 +88,8 @@ final class GunAccessCommands {
         .map(entry -> entry.getValue() + " (" + entry.getKey() + ")")
         .sorted(String.CASE_INSENSITIVE_ORDER).toList();
     source.sendSuccess(() -> players.isEmpty()
-        ? Component.translatableWithFallback("commands.portalix.access.empty", "The Portalix allowlist is empty.")
-        : Component.translatableWithFallback("commands.portalix.access.list", "Portalix allowlist (%s): %s",
+        ? Component.translatableWithFallback("commands.portalix.access.empty", "The portal gun allowlist is empty.")
+        : Component.translatableWithFallback("commands.portalix.access.list", "Portal gun allowlist (%s): %s",
             players.size(), String.join(", ", players)), false);
     return players.size();
   }
@@ -102,7 +102,7 @@ final class GunAccessCommands {
       throw saveFailure(failure);
     }
     source.sendSuccess(() -> Component.translatableWithFallback(
-        "commands.portalix.access.added", "Portalix allowlist entries updated: %s", changed), false);
+        "commands.portalix.access.added", "Portal gun allowlist entries updated: %s", changed), false);
     return changed;
   }
 
@@ -122,7 +122,7 @@ final class GunAccessCommands {
     }
     PortalServerEvents.gunAccessChanged(source.getServer());
     source.sendSuccess(() -> Component.translatableWithFallback(
-        "commands.portalix.access.removed", "Removed %s from the Portalix allowlist.", name), false);
+        "commands.portalix.access.removed", "Removed %s from the portal gun allowlist.", name), false);
     return 1;
   }
 

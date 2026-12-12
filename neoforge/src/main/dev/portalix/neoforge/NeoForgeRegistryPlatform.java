@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
@@ -32,6 +33,11 @@ public final class NeoForgeRegistryPlatform implements RegistryPlatform {
       registry.register(eventBus());
       return registry;
     });
+  }
+
+  @Override
+  public void addItemAlias(Identifier previous, Identifier current) {
+    registry(Registries.ITEM).addAlias(previous, current);
   }
 
   @Override

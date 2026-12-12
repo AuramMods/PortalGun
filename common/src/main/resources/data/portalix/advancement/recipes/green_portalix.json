@@ -12,7 +12,7 @@
       "conditions": {
         "items": [
           {
-            "items": "portalix:portalix"
+            "items": "portalix:portal_gun"
           }
         ]
       }

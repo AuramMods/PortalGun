@@ -21,6 +21,11 @@ public final class FabricRegistryPlatform implements RegistryPlatform {
   }
 
   @Override
+  public void addItemAlias(Identifier previous, Identifier current) {
+    BuiltInRegistries.ITEM.addAlias(previous, current);
+  }
+
+  @Override
   public void appendItems(ResourceKey<CreativeModeTab> tab, List<Supplier<Item>> items) {
     FabricCreativeTabs.appendItems(tab, items);
   }
