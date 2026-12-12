@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalix-Fadenkreuz",
   "options.portalix.own_portal_distance": "Sichtweite durch eigene Portale (Chunks)",
   "options.portalix.other_portal_distance": "Sichtweite durch fremde Portale (Chunks)",
-  "options.portalix.preview_limit": "Aktuelle Obergrenze für die Sichtweite durch Portale (Chunks): %s",
+  "options.portalix.preview_limit": "Sichtlimit in Chunks • Eigene %s / Andere %s",
   "options.portalix.recursion_depth": "Tiefe verschachtelter Portale",
   "options.portalix.portal_ambient_sound": "Dauerhafter Portalklang",
   "options.portalix.save_error": "Die Portalix-Einstellungsdatei konnte nicht gespeichert werden."

@@ -13,10 +13,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class PortalViewLimits {
-  public static final int MIN_PREVIEW_RADIUS = 4;
+  public static final int MIN_OWN_RADIUS = 4;
+  public static final int MAX_OWN_RADIUS = 32;
   public static final int MIN_OTHER_RADIUS = 2;
+  public static final int MAX_OTHER_RADIUS = 16;
   public static final int DEFAULT_PREVIEW_RADIUS = 8;
-  public static final int MAX_PREVIEW_RADIUS = 64;
   public static final int CORE_RADIUS = 1;
   public static final int DEFAULT_RECURSION_DEPTH = 1;
   public static final int MAX_RECURSION_DEPTH = 3;

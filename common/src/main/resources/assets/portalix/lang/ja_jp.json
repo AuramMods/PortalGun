@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalixの照準",
   "options.portalix.own_portal_distance": "自分のポータルの描画距離（チャンク）",
   "options.portalix.other_portal_distance": "他のプレイヤーのポータルの描画距離（チャンク）",
-  "options.portalix.preview_limit": "現在のポータルの描画距離上限（チャンク）：%s",
+  "options.portalix.preview_limit": "描画上限（チャンク） 自分 %s / 他の人 %s",
   "options.portalix.recursion_depth": "ポータルの入れ子の深さ",
   "options.portalix.portal_ambient_sound": "ポータルの持続音",
   "options.portalix.save_error": "Portalixの設定ファイルを保存できませんでした。"

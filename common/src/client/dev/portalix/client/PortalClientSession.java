@@ -22,6 +22,7 @@ import dev.portalix.network.gun.GunCommand;
 import dev.portalix.network.gun.GunCommandPayload;
 import dev.portalix.network.gun.GunEventPayload;
 import dev.portalix.network.gun.GunStatePayload;
+import dev.portalix.network.portal.PortalViewBatchPayload;
 import dev.portalix.network.portal.PortalViewSettingsPayload;
 import dev.portalix.portal.PortalLink;
 import dev.portalix.portal.PortalTopology;
@@ -46,7 +47,7 @@ final class PortalClientSession implements AutoCloseable {
   final GunEquipAnimation equipAnimation;
   private final RemoteGunAnimations remoteAnimations;
   private boolean needsStateSync = true;
-  private PortalViewSettingsPayload sentViewSettings;
+  private PortalViewSettingsPayload activeViewSettings;
 
   PortalClientSession(ClientLevel level, LocalPlayer player) {
     this.level = level;
@@ -105,8 +106,8 @@ final class PortalClientSession implements AutoCloseable {
   }
 
   int previewRadius(PortalLink view, int limit) {
-    if (sentViewSettings == null) return PortalViewLimits.preview(limit);
-    int requested = portals.ownsEntrance(view) ? sentViewSettings.ownRadius() : sentViewSettings.otherRadius();
+    if (activeViewSettings == null) return PortalViewLimits.preview(limit);
+    int requested = portals.ownsEntrance(view) ? activeViewSettings.ownRadius() : activeViewSettings.otherRadius();
     return PortalViewLimits.preview(limit, requested);
   }
 
@@ -114,12 +115,15 @@ final class PortalClientSession implements AutoCloseable {
     var settings = PortalixClientSettings.get();
     int own = settings.ownPortalRenderDistance();
     int other = settings.otherPortalRenderDistance();
-    if (sentViewSettings != null
-        && sentViewSettings.ownRadius() == own && sentViewSettings.otherRadius() == other) return;
+    if (activeViewSettings != null
+        && activeViewSettings.ownRadius() == own && activeViewSettings.otherRadius() == other) return;
     if (!ClientNetworking.canServerReceive(PortalViewSettingsPayload.TYPE)) return;
     var request = new PortalViewSettingsPayload(own, other);
-    ClientNetworking.sendToServer(request);
-    sentViewSettings = request;
+    // A legacy server can supply a larger window than the client draws.
+    ClientNetworking.sendToServer(other < PortalViewSettingsPayload.LEGACY_MIN_RADIUS
+        && !ClientNetworking.canServerReceive(PortalViewBatchPayload.TYPE)
+        ? new PortalViewSettingsPayload(own, PortalViewSettingsPayload.LEGACY_MIN_RADIUS) : request);
+    activeViewSettings = request;
     PortalSceneManager.invalidateTerrainPreparation();
   }
 

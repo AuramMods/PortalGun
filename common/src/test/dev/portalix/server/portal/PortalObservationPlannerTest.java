@@ -42,7 +42,7 @@ class PortalObservationPlannerTest {
     Vec3 eye = new Vec3(0, 100, 8);
     for (int radius : new int[] {2, 16, 24, 32}) {
       var geometry = PortalObservationPlanner.plan(eye, new Vec3(0, 0, .2), radius,
-          link -> PortalViewLimits.preview(radius, PortalViewLimits.MAX_PREVIEW_RADIUS), (point, radiusInChunks) -> links,
+          link -> PortalViewLimits.preview(radius, PortalViewLimits.MAX_OWN_RADIUS), (point, radiusInChunks) -> links,
           new PortalObservationPlanner.Viewpoint(eye, Vec3.ZERO, List.of(), 4), List.of(), id -> null);
       assertEquals(4, geometry.centers().size());
       assertTrue(geometry.centers().values().intStream().allMatch(granted -> granted == radius));

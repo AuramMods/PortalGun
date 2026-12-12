@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Réticule de Portalix",
   "options.portalix.own_portal_distance": "Distance de vue par vos portails (chunks)",
   "options.portalix.other_portal_distance": "Distance de vue par les portails des autres (chunks)",
-  "options.portalix.preview_limit": "Limite actuelle de la distance de vue à travers les portails (chunks) : %s",
+  "options.portalix.preview_limit": "Limite en chunks • Vos portails %s / Autres %s",
   "options.portalix.recursion_depth": "Profondeur des portails imbriqués",
   "options.portalix.portal_ambient_sound": "Son continu des portails",
   "options.portalix.save_error": "Impossible d’enregistrer le fichier de paramètres de Portalix."

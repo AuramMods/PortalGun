@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Celownik Portalix",
   "options.portalix.own_portal_distance": "Zasięg widoku przez własne portale (chunki)",
   "options.portalix.other_portal_distance": "Zasięg widoku przez cudze portale (chunki)",
-  "options.portalix.preview_limit": "Bieżący limit zasięgu widoku przez portale (chunki): %s",
+  "options.portalix.preview_limit": "Limit w chunkach • Własne %s / Innych %s",
   "options.portalix.recursion_depth": "Głębokość zagnieżdżenia portali",
   "options.portalix.portal_ambient_sound": "Ciągły dźwięk portali",
   "options.portalix.save_error": "Nie udało się zapisać pliku ustawień Portalix."

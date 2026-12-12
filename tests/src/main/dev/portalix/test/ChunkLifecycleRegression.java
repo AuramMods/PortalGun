@@ -114,7 +114,7 @@ final class ChunkLifecycleRegression implements ServerRegressionSuite.Scenario {
           world.player.setPos(144, 104, 120);
         }
         var demand = new PortalViewDemandPayload(path.stream().map(PortalLinkId::fromLink).toList(), List.of());
-        int requested = PortalViewLimits.MAX_PREVIEW_RADIUS;
+        int requested = PortalViewLimits.MAX_OTHER_RADIUS;
         probe.requestViewSettings(world.player, new PortalViewSettingsPayload(requested, requested));
         probe.requestViews(world.player, demand);
         probe.tick(world.level.getServer());
@@ -125,7 +125,7 @@ final class ChunkLifecycleRegression implements ServerRegressionSuite.Scenario {
         check(visible.chunks().contains(ChunkPositions.pack(distant)) == reachable,
             "A camera frame's delivered terrain ignored its physical reach");
         var chunkMap = (ChunkMapAccessor) world.level.getChunkSource().chunkMap;
-        int serverRadius = chunkMap.portalix$playerViewDistance(world.player);
+        int serverRadius = Math.min(requested, chunkMap.portalix$playerViewDistance(world.player));
         long edge = ChunkPositions.pack(ChunkPositions.x(distant) + serverRadius, ChunkPositions.z(distant));
         check(visible.chunks().contains(edge) == reachable, "The portal preview did not reach the effective view distance");
         long outside = ChunkPositions.pack(ChunkPositions.x(distant) + serverRadius + 2, ChunkPositions.z(distant));

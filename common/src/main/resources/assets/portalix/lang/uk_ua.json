@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Приціл Portalix",
   "options.portalix.own_portal_distance": "Дальність огляду крізь свої портали (чанки)",
   "options.portalix.other_portal_distance": "Дальність огляду крізь чужі портали (чанки)",
-  "options.portalix.preview_limit": "Поточна межа дальності огляду крізь портали (у чанках): %s",
+  "options.portalix.preview_limit": "Межа огляду в чанках • Свої %s / Чужі %s",
   "options.portalix.recursion_depth": "Глибина вкладених порталів",
   "options.portalix.portal_ambient_sound": "Постійний шум порталів",
   "options.portalix.save_error": "Не вдалося зберегти файл налаштувань Portalix."

@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "علامة تصويب Portalix",
   "options.portalix.own_portal_distance": "مدى الرؤية عبر بواباتك (قطع)",
   "options.portalix.other_portal_distance": "مدى الرؤية عبر بوابات الآخرين (قطع)",
-  "options.portalix.preview_limit": "الحد الحالي لمسافة الرؤية عبر البوابات (بالقطع): %s",
+  "options.portalix.preview_limit": "حد الرؤية بالقطع • بواباتك %s / بوابات الآخرين %s",
   "options.portalix.recursion_depth": "عمق البوابات المتداخلة",
   "options.portalix.portal_ambient_sound": "صوت البوابات المستمر",
   "options.portalix.save_error": "تعذّر حفظ ملف إعدادات Portalix."

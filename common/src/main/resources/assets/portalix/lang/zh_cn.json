@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalix 准星",
   "options.portalix.own_portal_distance": "自己的传送门视距（区块）",
   "options.portalix.other_portal_distance": "其他玩家的传送门视距（区块）",
-  "options.portalix.preview_limit": "当前传送门视距上限（区块）：%s",
+  "options.portalix.preview_limit": "视距上限（区块） 自己 %s / 他人 %s",
   "options.portalix.recursion_depth": "传送门嵌套层数",
   "options.portalix.portal_ambient_sound": "传送门持续音效",
   "options.portalix.save_error": "无法保存 Portalix 设置文件。"

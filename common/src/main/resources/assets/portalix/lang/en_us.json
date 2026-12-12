@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalix Crosshair",
   "options.portalix.own_portal_distance": "Own Portal View Distance (chunks)",
   "options.portalix.other_portal_distance": "Other Players' Portal View Distance (chunks)",
-  "options.portalix.preview_limit": "Current portal view distance limit (chunks): %s",
+  "options.portalix.preview_limit": "View limit in chunks • Yours %s / Others %s",
   "options.portalix.recursion_depth": "Nested portal layers",
   "options.portalix.portal_ambient_sound": "Continuous Portal Sound",
   "options.portalix.save_error": "Could not save the Portalix settings file."

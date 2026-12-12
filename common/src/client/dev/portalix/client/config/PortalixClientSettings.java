@@ -2,9 +2,11 @@ package dev.portalix.client.config;
 
 import static dev.portalix.portal.PortalViewLimits.DEFAULT_PREVIEW_RADIUS;
 import static dev.portalix.portal.PortalViewLimits.DEFAULT_RECURSION_DEPTH;
-import static dev.portalix.portal.PortalViewLimits.MAX_PREVIEW_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MAX_OTHER_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MAX_OWN_RADIUS;
 import static dev.portalix.portal.PortalViewLimits.MAX_RECURSION_DEPTH;
-import static dev.portalix.portal.PortalViewLimits.MIN_PREVIEW_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MIN_OTHER_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MIN_OWN_RADIUS;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -50,8 +52,8 @@ public record PortalixClientSettings(
 
   public PortalixClientSettings {
     portalRecursionDepth = Math.clamp(portalRecursionDepth, 0, MAX_RECURSION_DEPTH);
-    ownPortalRenderDistance = Math.clamp(ownPortalRenderDistance, MIN_PREVIEW_RADIUS, MAX_PREVIEW_RADIUS);
-    otherPortalRenderDistance = Math.clamp(otherPortalRenderDistance, MIN_PREVIEW_RADIUS, MAX_PREVIEW_RADIUS);
+    ownPortalRenderDistance = Math.clamp(ownPortalRenderDistance, MIN_OWN_RADIUS, MAX_OWN_RADIUS);
+    otherPortalRenderDistance = Math.clamp(otherPortalRenderDistance, MIN_OTHER_RADIUS, MAX_OTHER_RADIUS);
   }
 
   public static PortalixClientSettings get() {

@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalix 조준선",
   "options.portalix.own_portal_distance": "내 포털 너머의 렌더 거리 (청크)",
   "options.portalix.other_portal_distance": "다른 플레이어의 포털 너머 렌더 거리 (청크)",
-  "options.portalix.preview_limit": "현재 포털 너머의 시야 거리 제한(청크): %s",
+  "options.portalix.preview_limit": "시야 한도(청크) • 내 포털 %s / 다른 사람의 포털 %s",
   "options.portalix.recursion_depth": "포털 중첩 단계",
   "options.portalix.portal_ambient_sound": "지속적인 포털 소리",
   "options.portalix.save_error": "Portalix 설정 파일을 저장하지 못했습니다."

@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Mira do Portalix",
   "options.portalix.own_portal_distance": "Visão através dos teus portais (chunks)",
   "options.portalix.other_portal_distance": "Visão através dos portais de outros (chunks)",
-  "options.portalix.preview_limit": "Limite atual da distância de visão através dos portais (chunks): %s",
+  "options.portalix.preview_limit": "Limite em chunks • Teus %s / De outros %s",
   "options.portalix.recursion_depth": "Níveis de portais aninhados",
   "options.portalix.portal_ambient_sound": "Som contínuo dos portais",
   "options.portalix.save_error": "Não foi possível guardar o ficheiro de definições do Portalix."

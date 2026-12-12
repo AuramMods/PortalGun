@@ -52,7 +52,7 @@ class PayloadCodecsTest {
         new PortalCameraViewDemandPayload(new PortalViewDemandPayload(List.of(reference),
             List.of(Collections.nCopies(PortalViewLimits.MAX_VIEW_PATH, reference))), 8, List.of(reference)))));
     packets.add(new Packet<>(PortalViewSettingsPayload.CODEC,
-        new PortalViewSettingsPayload(PortalViewLimits.MIN_PREVIEW_RADIUS, PortalViewLimits.MAX_PREVIEW_RADIUS)));
+        new PortalViewSettingsPayload(PortalViewLimits.MAX_OWN_RADIUS, PortalViewLimits.MIN_OTHER_RADIUS)));
     packets.add(new Packet<>(PortalViewReadyPayload.CODEC, new PortalViewReadyPayload(sequence, sequence)));
     packets.add(new Packet<>(PortalPickupPayload.CODEC, new PortalPickupPayload(128, 40, 4, position, velocity)));
     packets.add(new Packet<>(ProjectileStatePayload.CODEC, new ProjectileStatePayload(128, entity, sequence, sequence, position, velocity, -179.75f, 89.5f)));
@@ -222,11 +222,15 @@ class PayloadCodecsTest {
 
   @Test
   void rejectsInvalidPortalViewSizes() {
+    assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(33, 8));
     assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(4, 1));
     assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(3, 8));
-    assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(8, 65));
+    assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(8, 17));
     var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
     try {
+      buffer.writeVarInt(64);
+      buffer.writeVarInt(64);
+      assertEquals(new PortalViewSettingsPayload(32, 16), PortalViewSettingsPayload.CODEC.decode(buffer));
       for (int[] sizes : List.of(new int[] {PortalViewLimits.CAMERA_DEPTH + 1},
           new int[] {0, PortalViewDemandPayload.LEGACY_MAX_ROUTES + 1}, new int[] {0, 1, PortalViewDemandPayload.LEGACY_MAX_VIEW_PATH + 1})) {
         buffer.clear();

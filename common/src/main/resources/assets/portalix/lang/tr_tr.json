@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalix Nişangâhı",
   "options.portalix.own_portal_distance": "Kendi portallarından görüş mesafesi (yığın)",
   "options.portalix.other_portal_distance": "Başkalarının portallarından görüş mesafesi (yığın)",
-  "options.portalix.preview_limit": "Portalların arkasını görme mesafesinin geçerli sınırı (yığın): %s",
+  "options.portalix.preview_limit": "Görüş sınırı (yığın) • Senin %s / Diğerleri %s",
   "options.portalix.recursion_depth": "İç içe portal derinliği",
   "options.portalix.portal_ambient_sound": "Sürekli portal sesi",
   "options.portalix.save_error": "Portalix ayar dosyası kaydedilemedi."

@@ -1,8 +1,10 @@
 package dev.portalix.client.config;
 
-import static dev.portalix.portal.PortalViewLimits.MAX_PREVIEW_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MAX_OTHER_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MAX_OWN_RADIUS;
 import static dev.portalix.portal.PortalViewLimits.MAX_RECURSION_DEPTH;
-import static dev.portalix.portal.PortalViewLimits.MIN_PREVIEW_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MIN_OTHER_RADIUS;
+import static dev.portalix.portal.PortalViewLimits.MIN_OWN_RADIUS;
 
 import dev.portalix.client.PortalixClient;
 import dev.portalix.client.compat.minecraft.GuiAccess;
@@ -54,9 +56,9 @@ public final class PortalixSettingsScreen extends Screen {
         0, 0, controlWidth, 20, Component.translatable("options.portalix.crosshair"),
         (button, enabled) -> showCrosshair = enabled));
     options.addChild(new IntegerSlider(controlWidth, "options.portalix.own_portal_distance", ownDistance,
-        MIN_PREVIEW_RADIUS, MAX_PREVIEW_RADIUS, distance -> ownDistance = distance));
+        MIN_OWN_RADIUS, MAX_OWN_RADIUS, distance -> ownDistance = distance));
     options.addChild(new IntegerSlider(controlWidth, "options.portalix.other_portal_distance", otherDistance,
-        MIN_PREVIEW_RADIUS, MAX_PREVIEW_RADIUS, distance -> otherDistance = distance));
+        MIN_OTHER_RADIUS, MAX_OTHER_RADIUS, distance -> otherDistance = distance));
     previewLimit = previewLimit();
     previewLimitLabel = options.addChild(new MultiLineTextWidget(previewLimitMessage(previewLimit), font)
         .setMaxWidth(controlWidth).setCentered(true));
@@ -80,11 +82,12 @@ public final class PortalixSettingsScreen extends Screen {
   }
 
   private int previewLimit() {
-    return PortalViewLimits.preview(minecraft.options.getEffectiveRenderDistance(), MAX_PREVIEW_RADIUS);
+    return PortalViewLimits.preview(minecraft.options.getEffectiveRenderDistance(), MAX_OWN_RADIUS);
   }
 
   private static Component previewLimitMessage(int limit) {
-    return Component.translatable("options.portalix.preview_limit", limit).withColor(CommonColors.LIGHT_GRAY);
+    return Component.translatable("options.portalix.preview_limit", limit, Math.min(limit, MAX_OTHER_RADIUS))
+        .withColor(CommonColors.LIGHT_GRAY);
   }
 
   @Override

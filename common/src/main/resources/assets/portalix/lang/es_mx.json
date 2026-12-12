@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Mira de Portalix",
   "options.portalix.own_portal_distance": "Distancia de visión por tus portales (chunks)",
   "options.portalix.other_portal_distance": "Distancia de visión por portales ajenos (chunks)",
-  "options.portalix.preview_limit": "Límite actual de distancia de visión por los portales (chunks): %s",
+  "options.portalix.preview_limit": "Límite en chunks • Propios %s / Ajenos %s",
   "options.portalix.recursion_depth": "Niveles de portales anidados",
   "options.portalix.portal_ambient_sound": "Sonido continuo de los portales",
   "options.portalix.save_error": "No se pudo guardar el archivo de configuración de Portalix."

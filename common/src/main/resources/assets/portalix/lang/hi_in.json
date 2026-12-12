@@ -44,7 +44,7 @@
   "options.portalix.crosshair": "Portalix का निशाना",
   "options.portalix.own_portal_distance": "अपने पोर्टलों से दिखने की दूरी (चंक)",
   "options.portalix.other_portal_distance": "दूसरे खिलाड़ियों के पोर्टलों से दिखने की दूरी (चंक)",
-  "options.portalix.preview_limit": "पोर्टल से दिखने की दूरी की मौजूदा सीमा (चंक): %s",
+  "options.portalix.preview_limit": "दृश्य सीमा (चंक) • अपने %s / दूसरों के %s",
   "options.portalix.recursion_depth": "पोर्टल के अंदर दिखने वाली परतें",
   "options.portalix.portal_ambient_sound": "पोर्टलों की लगातार आने वाली आवाज़",
   "options.portalix.save_error": "Portalix की सेटिंग फ़ाइल सहेजी नहीं जा सकी।"
