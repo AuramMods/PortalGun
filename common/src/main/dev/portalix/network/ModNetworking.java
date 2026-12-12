@@ -18,6 +18,7 @@ import dev.portalix.network.portal.PortalPickupPayload;
 import dev.portalix.network.portal.PortalPositionCorrectionPayload;
 import dev.portalix.network.portal.PortalRecursiveViewDemandPayload;
 import dev.portalix.network.portal.PortalStatePayload;
+import dev.portalix.network.portal.PortalViewBatchPayload;
 import dev.portalix.network.portal.PortalViewDemandPayload;
 import dev.portalix.network.portal.PortalViewReadyPayload;
 import dev.portalix.network.portal.PortalViewSettingsPayload;
@@ -35,7 +36,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class ModNetworking {
-  public static final int PROTOCOL_VERSION = 2;
+  public static final int PROTOCOL_VERSION = 3;
 
   private ModNetworking() {}
 
@@ -100,6 +101,9 @@ public final class ModNetworking {
     registration.optionalServerbound(
         PortalRecursiveViewDemandPayload.TYPE, PortalRecursiveViewDemandPayload.CODEC,
         (player, payload) -> PortalServerEvents.requestCameraViews(player, payload.demand()));
+    registration.optionalServerbound(
+        PortalViewBatchPayload.TYPE, PortalViewBatchPayload.CODEC,
+        PortalServerEvents::requestViewBatch);
     registration.optionalServerbound(
         PortalViewSettingsPayload.TYPE, PortalViewSettingsPayload.CODEC,
         PortalServerEvents::requestViewSettings);

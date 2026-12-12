@@ -49,7 +49,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 final class PortalViewSystemScene implements ClientSystemScene {
-  private enum Kind { SUPPORT_DEPTH, RESIDENT_RANGE, ORIENTATION, OCCLUSION, GLASS, WATER, ENTITY, PARALLAX_PARTICLES, RECURSION, REPEATING_FLOOR, REPEATING_VERTICAL, DISTANT, VIEW_BUDGET }
+  private enum Kind { SUPPORT_DEPTH, RESIDENT_RANGE, ORIENTATION, OCCLUSION, GLASS, WATER, ENTITY, PARALLAX_PARTICLES, RECURSION, REPEATING_FLOOR, REPEATING_VERTICAL, DISTANT, VISIBLE_ROW, VIEW_BUDGET }
   private enum Phase { SETUP, READY, ACTION, NEXT, DONE }
   private record Case(String id, Kind kind, Direction entry, Direction exit, float roll) {}
   private record ChromaChange(double meanChange, int increasedPixels, int samples) {
@@ -57,6 +57,7 @@ final class PortalViewSystemScene implements ClientSystemScene {
   }
   private static final Case PARTICLES = effect("parallax-and-native-particles", Kind.PARALLAX_PARTICLES);
   private static final List<Case> CASES = List.of(
+      effect("nine-visible-destinations", Kind.VISIBLE_ROW),
       effect("repeating-floor-from-above", Kind.REPEATING_FLOOR),
       effect("oblique-coplanar-support", Kind.SUPPORT_DEPTH),
       effect("resident-terrain-range", Kind.RESIDENT_RANGE),
@@ -202,6 +203,7 @@ final class PortalViewSystemScene implements ClientSystemScene {
               rangeCourse = fixture.prepareRangeCourse();
               return rangeCourse.view();
             }
+            if (spec().kind == Kind.VISIBLE_ROW) return fixture.prepareVisibleRow(viewRadius);
             if (spec().kind == Kind.SUPPORT_DEPTH) return prepareSupportDepth();
             if (spec().kind == Kind.REPEATING_VERTICAL) {
               var prepared = fixture.prepareFallingView();
@@ -297,6 +299,9 @@ final class PortalViewSystemScene implements ClientSystemScene {
             check(client.level.getChunkSource().getChunk(ChunkPositions.x(virtual), ChunkPositions.z(virtual), ChunkStatus.FULL, false) == null,
                 "A distant virtual eye requested terrain behind the exit");
             next(Phase.NEXT);
+          }
+          case VISIBLE_ROW -> {
+            if (image("all-open", this::rowRendered, this::checkRow)) next(Phase.NEXT);
           }
           case VIEW_BUDGET -> viewBudget();
         }
@@ -743,6 +748,33 @@ final class PortalViewSystemScene implements ClientSystemScene {
         sum += ((pixel >> 8) & 255) - (pixel & 255);
       }
     return (double) sum / region.area();
+  }
+
+  private List<PortalLink> visibleRow() {
+    return PortalTopology.links(client.level).stream()
+        .filter(link -> link.entrance().endpoint().center().distanceToSqr(scene.entrance().center()) < 49)
+        .toList();
+  }
+
+  private boolean rowRendered() {
+    var row = visibleRow();
+    if (row.size() != 9) return false;
+    check(row.stream().map(link -> PortalViewLimits.frontColumn(link.exit().endpoint())).distinct().count() == 9,
+        "Expected nine different exit columns");
+    return row.stream().allMatch(link -> PortalOpeningReadiness.fullyOpen(link)
+        && PortalViewTerrainReadiness.complete(link) && PortalSceneManager.portalImage(link.entrance().endpoint()) != null);
+  }
+
+  private void checkRow(FrameCapture.Frame frame) {
+    var row = visibleRow();
+    check(row.size() == 9, "The portal row changed before capture");
+    for (var link : row) {
+      var entrance = link.entrance().endpoint();
+      int index = (int) Math.round((entrance.center().x - scene.entrance().center().x) / 1.5);
+      var color = index % 2 == 0 ? FrameCapture.Material.GREEN : FrameCapture.Material.RED;
+      var aperture = PortalSceneAssertions.aperture(frame, entrance, .05);
+      PortalSceneAssertions.sprite(frame, aperture, color, 8, entrance);
+    }
   }
 
   private boolean viewRangeLoaded() {

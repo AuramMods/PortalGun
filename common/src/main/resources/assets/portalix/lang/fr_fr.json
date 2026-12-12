@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Les protocoles réseau de Portalix sont incompatibles. Utilisez la même version de Portalix sur le client et le serveur.",
   "message.portalix.access.denied": "Vous ne pouvez pas utiliser le pistolet à portails sur ce serveur.",
   "message.portalix.update.available": "Portalix : Une mise à jour du mod est disponible. Version actuelle : %1$s. Nouvelle version : %2$s",
   "commands.portalix.access.unavailable": "Les paramètres d’accès au pistolet à portails sont indisponibles.",

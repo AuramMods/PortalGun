@@ -31,7 +31,7 @@ public record FabricProtocol(int version) implements CustomPacketPayload {
   }
 
   public static Component incompatibleMessage() {
-    return Component.literal(
+    return Component.translatableWithFallback("message.portalix.protocol.incompatible",
         "Incompatible Portalix network protocol. Use matching Portalix versions on the client and server.");
   }
 

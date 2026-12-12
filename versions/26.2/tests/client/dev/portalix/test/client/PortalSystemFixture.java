@@ -238,16 +238,34 @@ final class PortalSystemFixture implements PortalFallingViewCase.Fixture {
     var visible = prepare(Direction.SOUTH, Direction.SOUTH, 0, 6, spacing);
     block(visible.viewRangeProbe(viewRadius), Blocks.GOLD_BLOCK.defaultBlockState());
     for (int i = 0; i < 4; i++) {
-      UUID backgroundGun = UUID.randomUUID();
-      additionalGuns.add(backgroundGun);
       var entry = endpoint(new Vec3(originX + .5 + (i - 1.5) * 1.5, 101, originZ + 8), Direction.NORTH, 0);
       var exit = endpoint(new Vec3(originX + (i + 2) * spacing + .5, 101, originZ), Direction.SOUTH, 0);
-      panel(entry); panel(exit);
-      if (!registry.apply(player, backgroundGun, PortalColor.BLUE, entry, PortalixVariant.STANDARD, () -> true)
-          || !registry.apply(player, backgroundGun, PortalColor.ORANGE, exit, PortalixVariant.STANDARD, () -> true))
-        throw new AssertionError("A competing hidden portal pair failed placement validation");
+      addPair(entry, exit);
     }
     return visible;
+  }
+
+  Arrangement prepareVisibleRow(int viewRadius) {
+    var center = prepare(Direction.SOUTH, Direction.SOUTH, 0, 8, viewRadius * 64);
+    for (int i = -4; i <= 4; i++) {
+      var exit = endpoint(center.exit().center().add(i * 16, 0, 0), Direction.SOUTH, 0);
+      if (i != 0) {
+        var entry = endpoint(center.entrance().center().add(i * 1.5, 0, 0), Direction.SOUTH, 0);
+        addPair(entry, exit);
+      }
+      var panel = BlockPos.containing(exit.center()).south(2);
+      rangePanel(panel.offset(-3, -2, 0), panel.offset(3, 2, 0), i % 2 == 0 ? DyeColor.LIME : DyeColor.RED);
+    }
+    return center;
+  }
+
+  private void addPair(PortalEndpoint entry, PortalEndpoint exit) {
+    UUID gun = UUID.randomUUID();
+    additionalGuns.add(gun);
+    panel(entry); panel(exit);
+    if (!registry.apply(player, gun, PortalColor.BLUE, entry, PortalixVariant.STANDARD, () -> true)
+        || !registry.apply(player, gun, PortalColor.ORANGE, exit, PortalixVariant.STANDARD, () -> true))
+      throw new AssertionError("An additional portal pair failed placement validation");
   }
 
   void teleport(Vec3 feet, Vec3 aim) {

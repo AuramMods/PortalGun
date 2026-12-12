@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Incompatible Portalix network protocol. Use matching Portalix versions on the client and server.",
   "message.portalix.access.denied": "You cannot use the Portalix gun on this server.",
   "message.portalix.update.available": "Portalix: A mod update is available. Current version: %1$s. New version: %2$s",
   "commands.portalix.access.unavailable": "Portalix access settings are unavailable.",

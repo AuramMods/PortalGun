@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Portalixのネットワークプロトコルに互換性がありません。クライアントとサーバーで同じバージョンのPortalixを使用してください。",
   "message.portalix.access.denied": "このサーバーではポータルガンを使用できません。",
   "message.portalix.update.available": "Portalix: MODのアップデートが利用可能です。現在のバージョン：%1$s。新しいバージョン：%2$s",
   "commands.portalix.access.unavailable": "ポータルガンの使用権限設定を利用できません。",

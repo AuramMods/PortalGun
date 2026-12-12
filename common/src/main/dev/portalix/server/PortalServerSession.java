@@ -5,6 +5,7 @@ import dev.portalix.item.PortalixIdentity;
 import dev.portalix.network.gun.GunCommand;
 import dev.portalix.network.gun.GunStatePayload;
 import dev.portalix.network.portal.PortalCameraViewDemandPayload;
+import dev.portalix.network.portal.PortalViewBatchPayload;
 import dev.portalix.network.portal.PortalViewDemandPayload;
 import dev.portalix.network.portal.PortalViewReadyPayload;
 import dev.portalix.network.portal.PortalViewSettingsPayload;
@@ -107,6 +108,10 @@ public final class PortalServerSession {
 
   public void requestViewSettings(ServerPlayer player, PortalViewSettingsPayload payload) {
     chunkTracker.requestViewSettings(player, payload);
+  }
+
+  public void requestViewBatch(ServerPlayer player, PortalViewBatchPayload payload) {
+    chunkTracker.requestViewBatch(player, payload);
   }
 
   public void requestCameraViews(ServerPlayer player, PortalCameraViewDemandPayload payload) {

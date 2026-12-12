@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Protokoły sieciowe Portalix są niezgodne. Użyj tej samej wersji Portalix na kliencie i serwerze.",
   "message.portalix.access.denied": "Na tym serwerze nie możesz używać działa portalowego.",
   "message.portalix.update.available": "Portalix: Dostępna jest aktualizacja moda. Bieżąca wersja: %1$s. Nowa wersja: %2$s",
   "commands.portalix.access.unavailable": "Ustawienia dostępu do działa portalowego są niedostępne.",

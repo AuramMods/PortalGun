@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.pipeline.PipelineManager;
@@ -22,6 +21,7 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3d;
 
 public final class IrisScene implements ShaderBackend.Scene {
+  private static final int PREWARM_COUNT = 4;
   private enum Creation { PRIMARY, PREWARM, PORTAL }
   private static WorldRenderingPipeline current;
   private static final Map<WorldRenderingPipeline, PipelinePool> pipelinePools = new IdentityHashMap<>();
@@ -108,7 +108,7 @@ public final class IrisScene implements ShaderBackend.Scene {
     boolean compact = access.portalix$compactPrewarm();
     try {
       if (compact) pool.prewarmTarget = IrisSceneTargets.createPrewarmTarget();
-      for (int i = 0; i < IrisPortalScene.MAX_VIEWS; i++) {
+      for (int i = 0; i < PREWARM_COUNT; i++) {
         var pipeline = pool.create(compact ? Creation.PREWARM : Creation.PORTAL);
         if (compact && !(pipeline instanceof IrisRenderingPipeline)) {
           pipeline.destroy();
@@ -182,7 +182,16 @@ public final class IrisScene implements ShaderBackend.Scene {
 
     void recycle(WorldRenderingPipeline pipeline) {
       if (closed || pipeline == fallback) return;
-      available.addFirst(new SparePipeline(pipeline, true));
+      if (available.size() < PREWARM_COUNT) {
+        available.addFirst(new SparePipeline(pipeline, true));
+        return;
+      }
+      pipelines.remove(pipeline);
+      try {
+        pipeline.destroy();
+      } finally {
+        bindStorage(manager.getPipelineNullable());
+      }
     }
 
     void releasePrewarmTarget() {
@@ -265,7 +274,7 @@ public final class IrisScene implements ShaderBackend.Scene {
     if (pipeline == null) {
       var spare = pool.available.pollFirst();
       pipeline = spare != null ? spare.pipeline()
-          : Objects.requireNonNull(pool.fallback, "More rendered portal views than prepared Iris pipelines");
+          : pool.fallback != null ? pool.fallback : pool.create(Creation.PORTAL);
       needsHistoryReset = spare != null && spare.resetHistory();
     }
     if (needsHistoryReset) {

@@ -44,14 +44,18 @@ class PortalObservationPlannerTest {
       var geometry = PortalObservationPlanner.plan(eye, new Vec3(0, 0, .2), radius,
           link -> PortalViewLimits.preview(radius, PortalViewLimits.MAX_PREVIEW_RADIUS), (point, radiusInChunks) -> links,
           new PortalObservationPlanner.Viewpoint(eye, Vec3.ZERO, List.of(), 4), List.of(), id -> null);
-      assertEquals(PortalViewLimits.REGIONS, geometry.centers().size());
+      assertEquals(4, geometry.centers().size());
       assertTrue(geometry.centers().values().intStream().allMatch(granted -> granted == radius));
-      assertEquals(PortalViewLimits.ROUTES, geometry.observers().size());
-      assertTrue(geometry.simulationCenters().size() <= PortalViewLimits.ROUTES);
+      assertEquals(4, geometry.observers().size());
+      // Five apertures are within crossing range, including one outside the speculative preview set.
+      assertEquals(5, geometry.simulationCenters().size());
+      long fifth = ChunkPositions.pack(PortalViewLimits.frontColumn(links.get(4).exit().endpoint()));
+      assertTrue(geometry.simulationCenters().contains(fifth));
+      assertFalse(geometry.centers().containsKey(fifth));
       var expected = links.getFirst().exit().endpoint();
       assertTrue(geometry.safetyCenters().contains(ChunkPositions.pack(PortalViewLimits.frontColumn(expected))));
       assertTrue(geometry.observers().stream().anyMatch(observer -> observer.exit().equals(expected) && observer.arrival()));
-      assertTrue(geometry.safetyCenters().size() <= 8 * PortalViewLimits.ROUTES);
+      assertTrue(geometry.safetyCenters().size() <= 8 * geometry.simulationCenters().size());
     }
   }
 
@@ -88,34 +92,31 @@ class PortalObservationPlannerTest {
     var root = new PortalObservationPlanner.Viewpoint(Vec3.ZERO, Vec3.ZERO, List.of(), 4);
     var geometry = plan(Vec3.ZERO, Vec3.ZERO, 16, (point, radiusInChunks) -> links,
         root, List.of(List.of(id)), resolve);
-    assertEquals(PortalViewLimits.REGIONS, geometry.centers().size());
+    assertEquals(4, geometry.centers().size());
     assertTrue(geometry.centers().containsKey(ChunkPositions.pack(PortalViewLimits.frontColumn(selected.exit().endpoint()))));
     assertTrue(geometry.safetyCenters().contains(ChunkPositions.pack(PortalViewLimits.frontColumn(links.getFirst().exit().endpoint()))));
-    assertTrue(geometry.observers().size() <= PortalViewLimits.ROUTES);
+    assertEquals(4, geometry.observers().size());
     var stale = new PortalLinkId(id.gun(), id.generation() + 1, id.entrance(), id.exit());
     var rejected = plan(Vec3.ZERO, Vec3.ZERO, 16, (point, radiusInChunks) -> links,
         root, List.of(List.of(stale)), resolve);
     assertFalse(rejected.centers().containsKey(ChunkPositions.pack(PortalViewLimits.frontColumn(selected.exit().endpoint()))));
     var requests = links.stream().map(link -> List.of(PortalLinkId.fromLink(link))).toList();
-    var fitting = requests.subList(0, PortalViewLimits.REGIONS);
-    assertTrue(PortalObservationPlanner.sameDemand(fitting, fitting.reversed(), List.of(), resolve));
-    assertFalse(PortalObservationPlanner.sameDemand(requests, requests.reversed(), List.of(), resolve));
     var firstOrder = plan(Vec3.ZERO, Vec3.ZERO, 16,
         (point, radius) -> List.of(), root, requests, resolve);
     var reversedOrder = plan(Vec3.ZERO, Vec3.ZERO, 16,
         (point, radius) -> List.of(), root, requests.reversed(), resolve);
-    assertFalse(firstOrder.centers().containsKey(ChunkPositions.pack(PortalViewLimits.frontColumn(selected.exit().endpoint()))));
-    assertTrue(reversedOrder.centers().containsKey(ChunkPositions.pack(PortalViewLimits.frontColumn(selected.exit().endpoint()))));
+    assertEquals(links.size(), firstOrder.centers().size());
+    assertEquals(firstOrder.centers(), reversedOrder.centers());
   }
 
   @Test
-  void remoteCameraAndNearbyCrossingsRemainPreparedWhenViewSlotsAreFull() {
+  void remoteCameraAndNearbyCrossingsRemainPreparedWithManyRequestedViews() {
     var frame = link(endpoint(new Vec3(0, 0, -2), new Vec3(0, 0, 1), new Vec3(0, 1, 0)),
         endpoint(new Vec3(10000, 0, 0), new Vec3(0, 0, -1), new Vec3(0, 1, 0)));
     var eye = frame.transform().point(Vec3.ZERO);
     var requested = new ArrayList<List<PortalLinkId>>();
     var links = new ArrayList<PortalLink>();
-    for (int index = 0; index < PortalViewLimits.ROUTES; index++) {
+    for (int index = 0; index < 24; index++) {
       var entrance = endpoint(eye.add(index, 0, -10), new Vec3(0, 0, 1), new Vec3(0, 1, 0));
       var exit = endpoint(new Vec3(20000 + index * 1000, 0, 0), new Vec3(0, 0, -1), new Vec3(0, 1, 0));
       var portal = new PortalLink(new UUID(1, index), 1,
@@ -129,12 +130,12 @@ class PortalObservationPlannerTest {
     var geometry = plan(Vec3.ZERO, Vec3.ZERO, 16, (point, radiusInChunks) -> List.of(nearby),
         new PortalObservationPlanner.Viewpoint(eye, Vec3.ZERO, List.of(frame), 4), requested,
         id -> links.stream().filter(link -> PortalLinkId.fromLink(link).equals(id)).findFirst().orElse(null));
-    assertEquals(PortalViewLimits.ROUTES + 1, geometry.observers().size());
+    assertEquals(requested.size() + 1, geometry.observers().size());
     assertEquals(eye, geometry.observers().getFirst().eye());
     assertTrue(geometry.safetyCenters().contains(ChunkPositions.pack(PortalViewLimits.frontColumn(nearby.exit().endpoint()))));
     assertFalse(geometry.centers().containsKey(ChunkPositions.pack(BlockPos.containing(nearby.transform().point(Vec3.ZERO)))));
     assertTrue(geometry.centers().containsKey(ChunkPositions.pack(PortalViewLimits.frontColumn(frame.exit().endpoint()))));
-    assertEquals(PortalViewLimits.REGIONS, geometry.centers().size());
+    assertEquals(requested.size() + 1, geometry.centers().size());
     assertTrue(geometry.simulationCenters().contains(ChunkPositions.pack(PortalViewLimits.frontColumn(frame.exit().endpoint()))));
   }
 

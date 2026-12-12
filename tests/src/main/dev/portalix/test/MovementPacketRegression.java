@@ -363,7 +363,7 @@ final class MovementPacketRegression {
     var exit = world.endpoint(Direction.SOUTH, new Vec3(1024, eye.y, 1024));
     var approach = world.link(world.endpoint(Direction.NORTH, eye.add(0, 0, 14)), exit);
     var competing = new ArrayList<PortalLink>();
-    for (int index = 0; index < PortalViewLimits.REGIONS; index++)
+    for (int index = 0; index < 6; index++)
       competing.add(world.link(world.endpoint(Direction.SOUTH, eye.add(6 + index, 0, 0)),
           world.endpoint(Direction.NORTH, exit.center().add((index + 1) * 1024, 0, 0))));
     competing.add(approach);

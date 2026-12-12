@@ -12,18 +12,19 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public record PortalViewDemandPayload(List<PortalLinkId> cameraFrame, List<List<PortalLinkId>> routes)
     implements CustomPacketPayload {
+  public static final int LEGACY_MAX_ROUTES = 8;
   public static final int LEGACY_MAX_VIEW_PATH = 2;
   public static final Type<PortalViewDemandPayload> TYPE =
       new Type<>(PortalixMod.id("portal_view_demand"));
   public static final StreamCodec<RegistryFriendlyByteBuf, PortalViewDemandPayload> CODEC =
-      codec(LEGACY_MAX_VIEW_PATH);
+      codec(LEGACY_MAX_VIEW_PATH, LEGACY_MAX_ROUTES);
 
-  static StreamCodec<RegistryFriendlyByteBuf, PortalViewDemandPayload> codec(int maxViewPath) {
+  static StreamCodec<RegistryFriendlyByteBuf, PortalViewDemandPayload> codec(int maxViewPath, int maxRoutes) {
     return StreamCodec.composite(
         PayloadCodecs.LINK_ID.apply(ByteBufCodecs.list(PortalViewLimits.CAMERA_DEPTH)),
         PortalViewDemandPayload::cameraFrame,
         PayloadCodecs.LINK_ID.apply(ByteBufCodecs.list(maxViewPath))
-            .apply(ByteBufCodecs.list(PortalViewLimits.ROUTES)),
+            .apply(ByteBufCodecs.list(maxRoutes)),
         PortalViewDemandPayload::routes,
         PortalViewDemandPayload::new);
   }
@@ -32,8 +33,6 @@ public record PortalViewDemandPayload(List<PortalLinkId> cameraFrame, List<List<
     if (cameraFrame.size() > PortalViewLimits.CAMERA_DEPTH)
       throw new IllegalArgumentException("Invalid camera frame depth");
     cameraFrame = List.copyOf(cameraFrame);
-    if (routes.size() > PortalViewLimits.ROUTES)
-      throw new IllegalArgumentException("Too many portal views");
     routes = routes.stream().map(route -> {
       if (route.isEmpty() || route.size() > PortalViewLimits.MAX_VIEW_PATH)
         throw new IllegalArgumentException("Invalid portal view depth");

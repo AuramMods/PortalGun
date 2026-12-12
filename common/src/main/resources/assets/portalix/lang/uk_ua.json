@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Мережеві протоколи Portalix несумісні. Установіть однакову версію Portalix на клієнті й сервері.",
   "message.portalix.access.denied": "На цьому сервері ви не маєте права користуватися портальною гарматою.",
   "message.portalix.update.available": "Portalix: доступне оновлення мода. Поточна версія: %1$s. Нова версія: %2$s",
   "commands.portalix.access.unavailable": "Налаштування доступу до портальної гармати недоступні.",

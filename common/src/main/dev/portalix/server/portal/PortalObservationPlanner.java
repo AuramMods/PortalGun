@@ -26,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 
 final class PortalObservationPlanner {
   private static final int PREFETCH_DEPTH = 2;
+  private static final int PREFETCH_OBSERVERS = 8;
+  private static final int PREFETCH_REGIONS = 4;
   private static final Comparator<ObservationCandidate> CANDIDATE_ORDER =
       Comparator.comparing(ObservationCandidate::arrival).reversed()
           .thenComparingDouble(ObservationCandidate::distanceSquared);
@@ -58,14 +60,16 @@ final class PortalObservationPlanner {
       }
       for (var route : requested) plan.demand(view, route, resolve);
     }
-    for (int depth = 0; depth < PREFETCH_DEPTH && plan.hasRoom() && !candidates.isEmpty(); depth++) {
+    for (int depth = 0; depth < PREFETCH_DEPTH && plan.canPrefetch() && !candidates.isEmpty(); depth++) {
       var next = depth + 1 < PREFETCH_DEPTH ? new LinkedHashSet<Observer>() : null;
       for (var candidate : candidates) {
-        if (!plan.hasRoom()) break;
+        if (!plan.canPrefetch()) break;
+        if (plan.centers.size() >= PREFETCH_REGIONS && !plan.centers.containsKey(
+            ChunkPositions.pack(PortalViewLimits.frontColumn(candidate.link().exit().endpoint())))) continue;
         var observer = plan.observe(candidate.observer(), candidate.link(), candidate.arrival());
         if (next != null) next.add(observer);
       }
-      if (next == null || !plan.hasRoom()) break;
+      if (next == null || !plan.canPrefetch()) break;
       candidates.clear();
       for (var observer : next)
         plan.addCandidates(candidates, observer, entrances.apply(
@@ -73,27 +77,6 @@ final class PortalObservationPlanner {
       candidates.sort(CANDIDATE_ORDER);
     }
     return plan.geometry();
-  }
-
-  static boolean sameDemand(List<List<PortalLinkId>> previous, List<List<PortalLinkId>> next,
-      List<PortalLink> cameraFrame, Function<PortalLinkId, PortalLink> resolve) {
-    if (previous.equals(next)) return true;
-    if (!previous.containsAll(next) || !next.containsAll(previous)) return false;
-    var regions = new LongOpenHashSet();
-    if (!cameraFrame.isEmpty())
-      regions.add(ChunkPositions.pack(PortalViewLimits.frontColumn(cameraFrame.getLast().exit().endpoint())));
-    var paths = new HashSet<List<PortalLinkId>>();
-    for (var path : next) {
-      for (int length = 1; length <= path.size(); length++) {
-        var prefix = path.subList(0, length);
-        var link = resolve.apply(prefix.getLast());
-        if (link == null) break;
-        paths.add(prefix);
-        regions.add(ChunkPositions.pack(PortalViewLimits.frontColumn(link.exit().endpoint())));
-        if (paths.size() > PortalViewLimits.ROUTES || regions.size() > PortalViewLimits.REGIONS) return false;
-      }
-    }
-    return true;
   }
 
   private static final class Plan {
@@ -114,7 +97,7 @@ final class PortalObservationPlanner {
       this.portalRadius = portalRadius;
     }
 
-    boolean hasRoom() { return observations.size() < PortalViewLimits.ROUTES; }
+    boolean canPrefetch() { return observations.size() < PREFETCH_OBSERVERS; }
 
     private static boolean reachableFrom(PortalLink previous, PortalLink next, int radius) {
       return !PortalRoutes.areInverse(previous, next) && PortalViewLimits.containsEntrance(
@@ -132,9 +115,9 @@ final class PortalObservationPlanner {
     }
 
     void prepareCrossings(List<ObservationCandidate> roots) {
-      int count = Math.min(roots.size(), PortalViewLimits.ROUTES);
-      for (int i = 0; i < count && roots.get(i).arrival(); i++) {
-        var link = roots.get(i).link();
+      for (var root : roots) {
+        if (!root.arrival()) break;
+        var link = root.link();
         safety(link.entrance().endpoint());
         safety(link.exit().endpoint());
         simulationCenters.add(ChunkPositions.pack(PortalViewLimits.frontColumn(link.exit().endpoint())));
@@ -162,10 +145,7 @@ final class PortalObservationPlanner {
         links.add(link);
       }
       var observer = new Observer(camera.eye, camera.velocity, null, 0);
-      for (var link : links) {
-        observer = observe(observer, link);
-        if (observer == null) return;
-      }
+      for (var link : links) observer = observe(observer, link);
     }
 
     void safety(PortalEndpoint endpoint) {
@@ -186,7 +166,6 @@ final class PortalObservationPlanner {
       int radius = portalRadius.applyAsInt(link);
       long center = ChunkPositions.pack(PortalViewLimits.frontColumn(exit));
       if (previous == null) {
-        if (!hasRoom()) return null;
         observations.put(view, new PlayerPortalVisibility.Observer(virtualEye, exit, arrival, radius));
         simulationCenters.add(center);
         safety(entrance);
@@ -200,9 +179,7 @@ final class PortalObservationPlanner {
     }
 
     void addCenter(long center, int radius) {
-      int previous = centers.get(center);
-      if (radius > previous && (previous != 0 || centers.size() < PortalViewLimits.REGIONS))
-        centers.put(center, radius);
+      if (radius > centers.get(center)) centers.put(center, radius);
     }
 
     Geometry geometry() {

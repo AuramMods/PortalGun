@@ -18,7 +18,7 @@ public record PortalViewSettingsPayload(int ownRadius, int otherRadius) implemen
 
   public PortalViewSettingsPayload {
     if (ownRadius < PortalViewLimits.MIN_PREVIEW_RADIUS || ownRadius > PortalViewLimits.MAX_PREVIEW_RADIUS
-        || otherRadius < PortalViewLimits.MIN_PREVIEW_RADIUS || otherRadius > PortalViewLimits.MAX_PREVIEW_RADIUS)
+        || otherRadius < PortalViewLimits.MIN_OTHER_RADIUS || otherRadius > PortalViewLimits.MAX_PREVIEW_RADIUS)
       throw new IllegalArgumentException("Portal view settings out of range");
   }
 

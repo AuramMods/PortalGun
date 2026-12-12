@@ -4,8 +4,6 @@ import dev.portalix.client.compat.RenderScope;
 import dev.portalix.client.compat.ShaderBackend;
 
 public final class IrisPortalScene implements AutoCloseable {
-  public static final int MAX_VIEWS = 4;
-
   private final ShaderBackend.Scene scene = ShaderBackend.INSTANCE == null ? null : ShaderBackend.INSTANCE.scene();
 
   public static boolean renderingReady() {

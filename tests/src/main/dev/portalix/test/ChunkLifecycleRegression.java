@@ -14,6 +14,8 @@ import dev.portalix.portal.traversal.EntityPortalState;
 import dev.portalix.portal.PortalLink;
 import dev.portalix.portal.PortalLinkId;
 import dev.portalix.portal.PortalViewLimits;
+import dev.portalix.network.portal.PortalCameraViewDemandPayload;
+import dev.portalix.network.portal.PortalViewBatchPayload;
 import dev.portalix.network.portal.PortalViewDemandPayload;
 import dev.portalix.network.portal.PortalViewSettingsPayload;
 import dev.portalix.server.portal.PortalClosureResolver;
@@ -166,12 +168,45 @@ final class ChunkLifecycleRegression implements ServerRegressionSuite.Scenario {
               "Removing the portals retained a camera simulation region");
         }
       }
+      verifyBatchedViews(probe);
       probe.disconnect(world.player);
     } finally {
       world.player.setPos(feet);
       world.player.setDeltaMovement(velocity);
       PortalClosureResolver.updateLinks(world.level, previousLinks);
     }
+  }
+
+  private void verifyBatchedViews(PortalChunkTracker probe) {
+    var player = world.player;
+    var server = world.level.getServer();
+    probe.resetCamera(player);
+    var links = new ArrayList<PortalLink>();
+    for (int i = 0; i <= PortalViewBatchPayload.ROUTES_PER_PACKET; i++) {
+      var entry = world.endpoint(Direction.NORTH, player.position().add(i % 13 - 6, 1 + (i / 13) * 2, 12));
+      var exit = world.endpoint(Direction.SOUTH, new Vec3(1024 + i % 13, 105 + (i / 13) * 2, 1024));
+      links.add(world.link(entry, exit));
+    }
+    PortalClosureResolver.updateLinks(world.level, links);
+    probe.requestViewSettings(player, new PortalViewSettingsPayload(32, 2));
+    probe.tick(server);
+    var visibility = PlayerPortalVisibility.of(player);
+    var before = visibility.observers();
+    var routes = links.stream().map(link -> List.of(PortalLinkId.fromLink(link))).toList();
+    var demand = new PortalCameraViewDemandPayload(new PortalViewDemandPayload(List.of(), routes), 0, List.of());
+    var packets = new ArrayList<PortalViewBatchPayload>();
+    PortalViewBatchPayload.send(demand, packets::add);
+    check(packets.size() == 2, "The route snapshot must cross a packet boundary");
+    probe.requestViewBatch(player, packets.getFirst());
+    probe.tick(server);
+    check(before.equals(visibility.observers()), "A partial route snapshot replaced the active views");
+    probe.requestViewBatch(player, packets.getLast());
+    probe.tick(server);
+    check(visibility.observers().size() == links.size(), "A batch of visible portals was truncated");
+    check(visibility.observers().stream().allMatch(observer -> observer.radius() == 2),
+        "Other players' portals did not use the requested two-chunk radius");
+    PortalClosureResolver.updateLinks(world.level, List.of());
+    probe.tick(server);
   }
 
   @Override

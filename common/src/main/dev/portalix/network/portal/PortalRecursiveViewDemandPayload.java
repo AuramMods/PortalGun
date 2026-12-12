@@ -10,7 +10,8 @@ public record PortalRecursiveViewDemandPayload(PortalCameraViewDemandPayload dem
   public static final Type<PortalRecursiveViewDemandPayload> TYPE =
       new Type<>(PortalixMod.id("portal_recursive_view_demand"));
   public static final StreamCodec<RegistryFriendlyByteBuf, PortalRecursiveViewDemandPayload> CODEC =
-      PortalCameraViewDemandPayload.codec(PortalViewDemandPayload.codec(PortalViewLimits.MAX_VIEW_PATH))
+      PortalCameraViewDemandPayload.codec(PortalViewDemandPayload.codec(
+          PortalViewLimits.MAX_VIEW_PATH, PortalViewDemandPayload.LEGACY_MAX_ROUTES))
           .map(PortalRecursiveViewDemandPayload::new, PortalRecursiveViewDemandPayload::demand);
 
   @Override

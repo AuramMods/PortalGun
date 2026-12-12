@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Portalix 網路通訊協定不相容。請在用戶端和伺服器上使用相同版本的 Portalix。",
   "message.portalix.access.denied": "你無權在此伺服器上使用傳送門槍。",
   "message.portalix.update.available": "Portalix: 模組有可用更新。目前版本：%1$s。新版本：%2$s",
   "commands.portalix.access.unavailable": "傳送門槍的使用權限設定無法使用。",

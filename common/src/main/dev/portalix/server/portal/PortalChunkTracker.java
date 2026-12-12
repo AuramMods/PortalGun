@@ -6,6 +6,7 @@ import dev.portalix.compat.minecraft.ServerPlayerMotion;
 import dev.portalix.mixin.world.tracking.ChunkMapAccessor;
 import dev.portalix.network.ModNetworking;
 import dev.portalix.network.portal.PortalCameraViewDemandPayload;
+import dev.portalix.network.portal.PortalViewBatchPayload;
 import dev.portalix.network.portal.PortalViewDemandPayload;
 import dev.portalix.network.portal.PortalViewReadyPayload;
 import dev.portalix.network.portal.PortalViewSettingsPayload;
@@ -37,6 +38,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -108,9 +110,31 @@ public final class PortalChunkTracker implements AutoCloseable {
     requestCameraViews(player, new PortalCameraViewDemandPayload(payload, 0, List.of()));
   }
 
+  public void requestViewBatch(ServerPlayer player, PortalViewBatchPayload batch) {
+    var tracking = trackingFor(player);
+    if (batch.first()) tracking.pendingRoutes = null;
+    var demand = batch.demand();
+    if (batch.first() && batch.last()) {
+      requestCameraViews(player, demand);
+      return;
+    }
+    // A snapshot spans consecutive packets. Keep the previous frame live until the last part arrives.
+    if (batch.first()) tracking.pendingRoutes = new LinkedHashSet<>();
+    var pending = tracking.pendingRoutes;
+    if (pending == null) return;
+    for (var route : demand.views().routes()) {
+      if (route.stream().allMatch(id -> PortalTopology.resolve(player.level(), id) != null)) pending.add(route);
+    }
+    if (batch.last()) {
+      var views = new PortalViewDemandPayload(demand.views().cameraFrame(), List.copyOf(pending));
+      requestCameraViews(player, new PortalCameraViewDemandPayload(views, demand.detachedDistance(), demand.waitingPath()));
+    }
+  }
+
   public void requestCameraViews(ServerPlayer player, PortalCameraViewDemandPayload payload) {
     if (PortalTopology.links(player.level()).isEmpty()) return;
     var tracking = trackingFor(player);
+    tracking.pendingRoutes = null;
     tracking.deferredDemand = null;
     var views = payload.views();
     var frame = new ArrayList<PortalLink>(views.cameraFrame().size());
@@ -133,10 +157,7 @@ public final class PortalChunkTracker implements AutoCloseable {
       tracking.deferredDemand = new DeferredDemand(payload, boom, allowance, player.getRootVehicle());
       return;
     }
-    boolean sameRoutes = payload.waitingPath().isEmpty() ? PortalObservationPlanner.sameDemand(
-        tracking.routes, views.routes(), frame, id -> PortalTopology.resolve(player.level(), id))
-        : tracking.routes.equals(views.routes());
-    if (!previous.equals(tracking.camera.frame()) || !sameRoutes
+    if (!previous.equals(tracking.camera.frame()) || !tracking.routes.equals(views.routes())
         || !tracking.waitingPath.equals(payload.waitingPath()) || tracking.detachedDistance != payload.detachedDistance()) {
       tracking.routes = views.routes();
       tracking.waitingPath = payload.waitingPath();
@@ -148,6 +169,7 @@ public final class PortalChunkTracker implements AutoCloseable {
   public void clientTickEnded(ServerPlayer player) {
     if (PortalTopology.links(player.level()).isEmpty()) return;
     var tracking = trackingFor(player);
+    tracking.pendingRoutes = null;
     Vec3 eye = PortalEyePose.bodyPosition(player, 1);
     boolean moved = !eye.equals(tracking.eyeAnchor);
     tracking.previousEye = tracking.eyeAnchor == null ? eye : tracking.eyeAnchor;
@@ -198,6 +220,7 @@ public final class PortalChunkTracker implements AutoCloseable {
     visibility.portalCrossed(now, arrivalRadius);
     tracking.loadingObservers.portalix$loadingDelayChanged(player);
     tracking.camera.crossed(link);
+    tracking.pendingRoutes = null;
     tracking.deferredDemand = null;
     tracking.waitingPath = List.of();
   }
@@ -211,6 +234,7 @@ public final class PortalChunkTracker implements AutoCloseable {
     if (tracking.level == player.level()) tracking.warm.clear(key -> releaseColumn(player, key));
     else tracking.clearWarm();
     tracking.camera.clear();
+    tracking.pendingRoutes = null;
     tracking.deferredDemand = null;
     tracking.routes = List.of();
     tracking.waitingPath = List.of();
@@ -722,6 +746,7 @@ public final class PortalChunkTracker implements AutoCloseable {
     final ServerLevel level;
     final ServerPlayer player;
     final PortalCameraFrame camera = new PortalCameraFrame();
+    @Nullable Set<List<PortalLinkId>> pendingRoutes;
     List<List<PortalLinkId>> routes = List.of();
     List<PortalLinkId> waitingPath = List.of();
     int detachedDistance;

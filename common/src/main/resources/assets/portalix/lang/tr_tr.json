@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Portalix ağ protokolleri uyumsuz. İstemcide ve sunucuda aynı Portalix sürümünü kullan.",
   "message.portalix.access.denied": "Bu sunucuda portal silahını kullanamazsın.",
   "message.portalix.update.available": "Portalix: Mod için bir güncelleme var. Mevcut sürüm: %1$s. Yeni sürüm: %2$s",
   "commands.portalix.access.unavailable": "Portal silahı erişim ayarları kullanılamıyor.",

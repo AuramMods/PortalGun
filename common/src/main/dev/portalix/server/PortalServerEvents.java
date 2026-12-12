@@ -5,6 +5,7 @@ import dev.portalix.carry.CarryBindings;
 import dev.portalix.network.gun.GunCommand;
 import dev.portalix.network.portal.PortalViewReadyPayload;
 import dev.portalix.network.portal.PortalCameraViewDemandPayload;
+import dev.portalix.network.portal.PortalViewBatchPayload;
 import dev.portalix.network.portal.PortalViewDemandPayload;
 import dev.portalix.network.portal.PortalViewSettingsPayload;
 import dev.portalix.portal.PortalLink;
@@ -92,6 +93,10 @@ public final class PortalServerEvents {
 
   public static void requestViewSettings(ServerPlayer player, PortalViewSettingsPayload payload) {
     if (session != null) session.requestViewSettings(player, payload);
+  }
+
+  public static void requestViewBatch(ServerPlayer player, PortalViewBatchPayload payload) {
+    if (session != null) session.requestViewBatch(player, payload);
   }
 
   public static void requestCameraViews(ServerPlayer player, PortalCameraViewDemandPayload payload) {

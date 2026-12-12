@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 final class PortalSurfaceTransitions {
-  private record Surface(List<PortalLink> parent, PortalEndpoint entrance) {}
+  record Surface(List<PortalLink> parent, PortalEndpoint entrance) {}
 
   private static final class Transition {
     final PortalOpeningAnimation animation = new PortalOpeningAnimation(0, false);

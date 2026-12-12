@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Сетевые протоколы Portalix несовместимы. Установите одинаковую версию Portalix на клиенте и сервере.",
   "message.portalix.access.denied": "На этом сервере у вас нет права пользоваться портальной пушкой.",
   "message.portalix.update.available": "Portalix: доступно обновление мода. Текущая версия: %1$s. Новая версия: %2$s",
   "commands.portalix.access.unavailable": "Настройки доступа к портальной пушке недоступны.",

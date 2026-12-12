@@ -1,4 +1,5 @@
 {
+  "message.portalix.protocol.incompatible": "Die Netzwerkprotokolle von Portalix sind nicht kompatibel. Verwende auf dem Client und dem Server dieselbe Version von Portalix.",
   "message.portalix.access.denied": "Du darfst die Portalkanone auf diesem Server nicht benutzen.",
   "message.portalix.update.available": "Portalix: Ein Update für die Mod ist verfügbar. Aktuelle Version: %1$s. Neue Version: %2$s",
   "commands.portalix.access.unavailable": "Die Zugriffsregeln für die Portalkanone sind nicht verfügbar.",

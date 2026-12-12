@@ -188,13 +188,47 @@ class PayloadCodecsTest {
   }
 
   @Test
+  void portalViewsSpanPacketsWithoutTruncationOrExceedingTheServerboundLimit() {
+    var link = new PortalLinkId(new UUID(-1, -1), -1, -1, -1);
+    var routes = new ArrayList<List<PortalLinkId>>();
+    for (int i = 0; i < 2 * PortalViewBatchPayload.ROUTES_PER_PACKET + 1; i++)
+      routes.add(Collections.nCopies(PortalViewLimits.MAX_VIEW_PATH, new PortalLinkId(new UUID(0, i), -1, -1, -1)));
+    var frame = Collections.nCopies(PortalViewLimits.CAMERA_DEPTH, link);
+    var waiting = Collections.nCopies(PortalViewLimits.CAMERA_DEPTH + 1, link);
+    for (int count : new int[] {0, 1, 8, 40, 128, 129, 256, routes.size()}) {
+      var views = new PortalViewDemandPayload(frame, routes.subList(0, count));
+      var packets = new ArrayList<PortalViewBatchPayload>();
+      PortalViewBatchPayload.send(new PortalCameraViewDemandPayload(views, 8, waiting), packets::add);
+      assertFalse(packets.isEmpty());
+      var received = new ArrayList<List<PortalLinkId>>();
+      for (int i = 0; i < packets.size(); i++) {
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+          PortalViewBatchPayload.CODEC.encode(buffer, packets.get(i));
+          assertTrue(buffer.readableBytes() <= 32767);
+          var decoded = PortalViewBatchPayload.CODEC.decode(buffer);
+          assertEquals(i == 0, decoded.first());
+          assertEquals(i == packets.size() - 1, decoded.last());
+          assertEquals(frame, decoded.demand().views().cameraFrame());
+          assertEquals(waiting, decoded.demand().waitingPath());
+          received.addAll(decoded.demand().views().routes());
+        } finally {
+          buffer.release();
+        }
+      }
+      assertEquals(views.routes(), received);
+    }
+  }
+
+  @Test
   void rejectsInvalidPortalViewSizes() {
+    assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(4, 1));
     assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(3, 8));
     assertThrows(IllegalArgumentException.class, () -> new PortalViewSettingsPayload(8, 65));
     var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
     try {
       for (int[] sizes : List.of(new int[] {PortalViewLimits.CAMERA_DEPTH + 1},
-          new int[] {0, PortalViewLimits.ROUTES + 1}, new int[] {0, 1, PortalViewDemandPayload.LEGACY_MAX_VIEW_PATH + 1})) {
+          new int[] {0, PortalViewDemandPayload.LEGACY_MAX_ROUTES + 1}, new int[] {0, 1, PortalViewDemandPayload.LEGACY_MAX_VIEW_PATH + 1})) {
         buffer.clear();
         for (int size : sizes) buffer.writeVarInt(size);
         assertThrows(DecoderException.class, () -> PortalViewDemandPayload.CODEC.decode(buffer), Arrays.toString(sizes));
