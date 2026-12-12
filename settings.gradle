@@ -14,10 +14,10 @@ def minecraftVersion = providers.gradleProperty('mcVersion').orElse(providers.gr
 def versionDirectories = new File(settingsDir, 'versions').listFiles().findAll { directory ->
     directory.isDirectory() && new File(directory, 'gradle.properties').isFile()
 }
+def supportedVersions = versionDirectories*.name.sort()
 def versionDirectory = versionDirectories.find { it.name == minecraftVersion }
 if (versionDirectory == null) {
-    def supported = versionDirectories*.name.sort().join(', ')
-    throw new GradleException("Unsupported Minecraft version '${minecraftVersion}'. Set -PmcVersion to one of: ${supported}")
+    throw new GradleException("Unsupported Minecraft version '${minecraftVersion}'. Set -PmcVersion to one of: ${supportedVersions.join(', ')}")
 }
 
 def cacheDirectory = gradle.startParameter.projectCacheDir?.canonicalFile
@@ -32,6 +32,8 @@ if (cacheDirectory.parentFile == wrapperCacheRoot && cacheDirectory.name != mine
 gradle.rootProject { project ->
     project.ext.minecraft_version = minecraftVersion
     project.ext.minecraftSourcesDir = versionDirectory
+    project.ext.supportedMinecraftVersions = supportedVersions
+    project.ext.minecraftCacheRoot = wrapperCacheRoot
 }
 
 rootProject.name = 'Portalix'

@@ -228,6 +228,35 @@ tasks.named('assemble') {
     dependsOn ":fabric:${project(':fabric').releaseArchiveTask}", ':neoforge:jar'
 }
 
-tasks.named('build') {
-    dependsOn ':common:classes', ':common:clientClasses', ':fabric:build', ':neoforge:build'
+defaultTasks 'build'
+
+def singleVersion = providers.gradleProperty('mcVersion').isPresent()
+def invocation = gradle.startParameter
+supportedMinecraftVersions.each { target ->
+    def taskName = "build${target}"
+    def current = target == minecraftVersion
+    def versionBuild = tasks.register(taskName, current ? DefaultTask : JavaExec) {
+        group = 'build'
+        description = "Builds and checks Fabric and NeoForge for Minecraft ${target}."
+        if (current) {
+            dependsOn 'assemble', 'check', ':common:build', ':fabric:build', ':neoforge:build'
+        } else {
+            // GradleBuild cannot load our included test-infrastructure build.
+            classpath = files('gradle/wrapper/gradle-wrapper.jar')
+            mainClass = 'org.gradle.wrapper.GradleWrapperMain'
+            jvmArgs '--enable-native-access=ALL-UNNAMED'
+            args '--gradle-user-home', gradle.gradleUserHomeDir,
+                '--project-cache-dir', new File(minecraftCacheRoot, target)
+            if (invocation.offline) args '--offline'
+            if (invocation.rerunTasks) args '--rerun-tasks'
+            invocation.excludedTaskNames.each { args '-x', it }
+            invocation.projectProperties.each { key, value ->
+                if (key != 'mcVersion') args "-P${key}=${value}"
+            }
+            args "-PmcVersion=${target}", ':build'
+        }
+    }
+    if (current || !singleVersion) {
+        tasks.named('build') { dependsOn versionBuild }
+    }
 }

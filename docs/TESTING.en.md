@@ -13,9 +13,9 @@ Run these commands from the repository root. Use JDK 25 for Gradle. Install JDK 
 | Camera, rendering, audio, or game input | `./gradlew :testClient` starts Minecraft and runs the scenes for the selected profile. |
 | The mod on one loader | `./gradlew :testProfile` runs JUnit and GameTests for that loader, followed by the client scenes for the selected profile. |
 | Launch setup and report validation | `./gradlew :testInfrastructure` runs the Gradle test infrastructure checks. |
-| The contents of the release JARs | `./gradlew build` builds both JARs and runs the build checks, including JUnit. |
+| The contents of the release JARs | `./gradlew build` builds both loaders for all versions and runs the checks, including JUnit. To target one version, run `./gradlew build -PmcVersion=26.3`. |
 
-Gradle and the matrix both default to Minecraft 26.3. To use 1.21.11, 26.1.2, or 26.2, set `-PmcVersion` in Gradle or `--mc-version` in the matrix runner.
+Individual test tasks and the matrix both default to Minecraft 26.3. To use 1.21.11, 26.1.2, or 26.2, set `-PmcVersion` in Gradle or `--mc-version` in the matrix runner.
 
 ### Run a single check
 
