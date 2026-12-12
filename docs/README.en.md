@@ -3,10 +3,8 @@
 </p>
 
 <p align="center">
-  <img src="../common/src/main/resources/assets/portalix/icon.png" width="144" alt="Portalix">
+  <img src="media/Portalix-banner.webp" width="640" alt="Portalix">
 </p>
-
-<h1 align="center">Portalix</h1>
 
 <p align="center">
   A mod that adds a portal gun to Minecraft, like the one in <a href="https://store.steampowered.com/app/620/Portal_2/">Portal®</a>.
@@ -26,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="media/portals.gif" width="640" alt="Placing a portal pair and passing through it in first- and third-person views">
+  <img src="media/portals.webp" width="640" alt="First-person view of a player opening two portals and walking through them">
 </p>
 
 ---
@@ -38,12 +36,15 @@
 > - Using Iris shaders, especially when going through portals
 > - Having many active portals in view
 
+**Why does this happen?** Every frame, Minecraft renders the main view, and Portalix renders a separate view through each visible portal. The perspective changes as you move or turn. Seeing another portal through the first adds another scene to render. With shaders enabled, Iris processes each of these scenes.
+
+For each portal view, Portalix prepares chunks around the exit for rendering. A larger view distance can mean more chunks to prepare, and this work can span several frames. To reduce the load, lower the portal view distance or the recursive rendering depth in [Portalix settings](#settings).
 
 ## Compatibility
 
-Portalix changes how many Minecraft subsystems work, so compatibility with optimization mods is not guaranteed. If you encounter a bug or an incompatibility with another mod, open an issue in the Portalix GitHub repository.
+Portalix already supports the most popular optimization mods, but because it modifies many of Minecraft's subsystems, I can't guarantee compatibility with every optimization mod. If you encounter a bug or an incompatibility with another mod, open an issue in the Portalix GitHub repository.
 
-For now, I’d strongly advise against playing with mods that use Level of Detail (LoD) to render distant chunks.
+For now, I strongly advise against using mods that render distant chunks with Level of Detail (LoD) techniques. If you need those mods, play without portal gun mods.
 
 ## Installation
 
@@ -69,7 +70,7 @@ Put the JAR in `mods` on both the client and server. On Fabric, add Fabric API t
 
 ## Settings
 
-On Fabric, open Mods → Portalix → Configure through [Mod Menu](https://modrinth.com/mod/modmenu). On NeoForge, use the built-in mod list. You can turn off the Portalix crosshair and ambient portal sound, and set separate view distances for your own portals and other players' portals. The view distance ranges from 4 to 64 chunks and defaults to 8. It is capped by Minecraft's render distance, taking server settings into account. The menu shows the current limit for both sliders. You can also set the recursive rendering depth, which controls how many layers of active portals you can see through a portal. It ranges from 0 to 3 and defaults to 1.
+On Fabric, open Mods → Portalix → Configure through [Mod Menu](https://modrinth.com/mod/modmenu). On NeoForge, use the built-in mod list. You can turn off the Portalix crosshair and ambient portal sound, and set separate view distances for your own portals and other players' portals. Your own portals support a radius of 4 to 32 chunks, and other players' portals support 2 to 16. Both default to 8 chunks. The effective distance is capped by Minecraft's render distance, taking server settings into account. The menu shows the current limit for both sliders. You can also set the recursive rendering depth, which controls how many layers of active portals you can see through a portal. It ranges from 0 to 3 and defaults to 1.
 
 By default, every player may use the gun. Operators and the server console can change the policy and allowlist.
 
@@ -87,30 +88,33 @@ Rules are stored in `portalix-access.json` in the world folder. Every player can
 
 | Grabbing and throwing objects | Riding through a portal |
 | --- | --- |
-| <img src="media/carry.gif" width="400" alt="The gun lifts a chicken and throws it into the air"> | <img src="media/rails.gif" width="400" alt="A player rides a minecart through a portal"> |
+| <img src="media/carry.webp" width="384" alt="A player picks up a creeper with the portal gun and launches it into the air"> | <img src="media/rails.webp" width="384" alt="A minecart ride through portals seen from the rider's perspective and from above"> |
 
-### Well, have fun)
-
-The portal gun is useful in many different scenarios, so use your imagination and do whatever you want
+<h3 align="center">Well, have fun)</h3>
 
 <p align="center">
-  <img src="media/have-fun.gif" width="640" alt="Jumping from a height, launching out of a portal and landing with a water bucket">
+  The portal gun is useful in many different scenarios, so use your imagination and do whatever you want.
+</p>
+
+<p align="center">
+  <img src="media/have-fun.webp" width="640" alt="A day and night cycle at a portal in the desert">
 </p>
 
 ## Building
 
-Run Gradle with JDK 25. For Minecraft 1.21.11, also install JDK 21, which Gradle uses to compile and run the game. The `build` task builds the mod for both loaders. The default version is Minecraft 26.3. Use `gradlew.bat` on Windows.
+Run Gradle with JDK 25. Minecraft 1.21.11 also requires JDK 21. Use `gradlew.bat` on Windows.
+
+Run `./gradlew build` to build and check the mod for all supported Minecraft versions on Fabric and NeoForge. Use `-PmcVersion` to build a single version.
 
 ```sh
 ./gradlew build
+./gradlew build -PmcVersion=26.3
 ./gradlew build -PmcVersion=26.2
 ./gradlew build -PmcVersion=26.1.2
 ./gradlew build -PmcVersion=1.21.11
 ```
 
-JARs go to `common/build/libs/`. To build for one loader, use `:fabric:build` or `:neoforge:build`.
-
-`clean` removes the selected version's build output.
+JARs go to `common/build/libs/`. Use `:fabric:build` or `:neoforge:build` to build for one loader. These tasks and `clean` target one Minecraft version, defaulting to 26.3. Pass `-PmcVersion=26.2` or another version number to change it.
 
 ## Plans
 
