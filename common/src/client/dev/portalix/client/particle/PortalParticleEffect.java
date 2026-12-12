@@ -1,10 +1,17 @@
 package dev.portalix.client.particle;
 
+import dev.portalix.api.PortalEndpoint;
 import dev.portalix.item.PortalixVariant;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.world.phys.Vec3;
 
 public final class PortalParticleEffect {
+  private record Prepared(Vec3 right, Vec3 up, int stride, List<PortalParticleMesh.Batch> geometry) {}
+
+  private final PortalEndpoint endpoint;
+  private final PortalParticleMesh mesh = new PortalParticleMesh();
+  private Prepared prepared;
   private final boolean orange;
   private final PortalixVariant variant;
   private final long identity;
@@ -13,7 +20,8 @@ public final class PortalParticleEffect {
   private double updatedAt;
 
   public PortalParticleEffect(
-      PortalixVariant variant, boolean orange, long identity, double born, double now) {
+      PortalEndpoint endpoint, PortalixVariant variant, boolean orange, long identity, double born, double now) {
+    this.endpoint = endpoint;
     this.variant = variant;
     this.orange = orange;
     this.identity = identity;
@@ -23,6 +31,7 @@ public final class PortalParticleEffect {
 
   public void advance(double now) {
     if (now <= updatedAt) return;
+    prepared = null;
     double elapsed = now - updatedAt;
     edge.advance(elapsed);
     if (closing != null) closing.advance(elapsed);
@@ -32,8 +41,24 @@ public final class PortalParticleEffect {
   public void close(double now) {
     if (closing != null) return;
     advance(now);
+    prepared = null;
     edge.close();
     closing = SourceParticleSystem.closing(variant, orange, identity);
+  }
+
+  public boolean prepared(double now, Vec3 right, Vec3 up, int stride) {
+    // Translation is applied by the shader. Views with matching axes share local vertices.
+    return now <= updatedAt && prepared != null && prepared.stride == stride
+        && right.equals(prepared.right) && up.equals(prepared.up);
+  }
+
+  public void prepare(double now, Vec3 right, Vec3 up, int stride) {
+    advance(now);
+    prepared = new Prepared(right, up, stride, mesh.build(this, endpoint, right, up, stride));
+  }
+
+  public List<PortalParticleMesh.Batch> geometry() {
+    return prepared.geometry;
   }
 
   public boolean finished() {

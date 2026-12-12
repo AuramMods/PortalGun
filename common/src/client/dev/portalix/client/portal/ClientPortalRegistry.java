@@ -2,9 +2,11 @@ package dev.portalix.client.portal;
 
 import dev.portalix.api.PortalEndpoint;
 import dev.portalix.api.PortalInstance;
+import dev.portalix.client.PortalFrameWorkers;
 import dev.portalix.client.compat.minecraft.GuiAccess;
 import dev.portalix.client.compat.minecraft.MinecraftRenderAccess;
 import dev.portalix.client.gun.sound.SoundVoiceLimiter;
+import dev.portalix.client.particle.PortalParticleEffect;
 import dev.portalix.client.portal.render.PortalOpeningAnimation;
 import dev.portalix.client.portal.scene.PortalSceneManager;
 import dev.portalix.client.render.ParticleView;
@@ -24,6 +26,7 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -166,6 +169,10 @@ public final class ClientPortalRegistry {
   public void tick() {
     double now = time();
     Vec3 camera = MinecraftRenderAccess.camera(client).position();
+    var simulations = new ArrayList<PortalParticleEffect>(portals.size() + closing.size());
+    for (var portal : portals.values()) simulations.add(portal.particles);
+    for (var portal : closing) simulations.add(portal.particles);
+    PortalFrameWorkers.forEach(simulations, effect -> effect.advance(now));
     for (PortalVisual portal : portals.values()) {
       boolean ready =
           links().stream()
@@ -175,7 +182,7 @@ public final class ClientPortalRegistry {
                           && PortalSceneManager.hasRenderedView(link));
       portal.tick(now, ready, camera);
     }
-    closing.removeIf(portal -> portal.advanceClosing(now));
+    closing.removeIf(portal -> portal.particles.finished());
     responses.tick();
   }
 
@@ -186,9 +193,24 @@ public final class ClientPortalRegistry {
       heldGun = PortalixIdentity.get(client.player.getMainHandItem());
     var collection = collector.order(-1);
     var markers = heldGun == null ? null : collector.order(Integer.MIN_VALUE);
-    for (var entry : portals.entrySet())
-      entry.getValue().submit(now, view, collection, entry.getKey().gun().equals(heldGun) ? markers : null);
-    for (PortalVisual portal : closing) portal.submit(now, view, collection, null);
+    var visible = new ArrayList<PortalVisual>();
+    for (var entry : portals.entrySet()) {
+      var portal = entry.getValue();
+      if (portal.visible(view, entry.getKey().gun().equals(heldGun) ? markers : null))
+        visible.add(portal);
+    }
+    for (var portal : closing) if (portal.visible(view, null)) visible.add(portal);
+    if (visible.isEmpty()) return;
+
+    var quality = client.options.particles().get();
+    int stride = quality == ParticleStatus.ALL ? 1 : quality == ParticleStatus.DECREASED ? 2 : 8;
+    var right = view.right();
+    var up = view.up();
+    var pending = new ArrayList<PortalParticleEffect>();
+    for (var portal : visible)
+      if (!portal.particles.prepared(now, right, up, stride)) pending.add(portal.particles);
+    PortalFrameWorkers.forEach(pending, effect -> effect.prepare(now, right, up, stride));
+    for (var portal : visible) portal.submit(now, view.position(), collection);
   }
 
   public void stopAmbient() {

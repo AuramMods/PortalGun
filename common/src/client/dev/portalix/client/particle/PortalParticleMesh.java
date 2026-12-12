@@ -63,7 +63,7 @@ public final class PortalParticleMesh {
 
   private final Map<SourceParticleSystem.Collection, Cached> cache = new IdentityHashMap<>();
 
-  public List<Batch> build(
+  List<Batch> build(
       PortalParticleEffect effect,
       PortalEndpoint endpoint,
       Vec3 cameraRight,

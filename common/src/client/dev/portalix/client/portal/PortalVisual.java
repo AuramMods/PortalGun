@@ -5,7 +5,6 @@ import dev.portalix.api.PortalInstance;
 import dev.portalix.client.config.PortalixClientSettings;
 import dev.portalix.client.gun.sound.SourcePositionalSound;
 import dev.portalix.client.particle.PortalParticleEffect;
-import dev.portalix.client.particle.PortalParticleMesh;
 import dev.portalix.client.platform.ClientPlatform.Phase;
 import dev.portalix.client.platform.ClientPlatform;
 import dev.portalix.client.portal.render.PortalMarker;
@@ -22,7 +21,6 @@ import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,9 +33,8 @@ final class PortalVisual {
   private final PortalixVariant variant;
   private final Identifier markerTexture;
   private final PortalOpeningAnimation animation;
-  private final PortalParticleEffect particles;
+  final PortalParticleEffect particles;
   private final AABB bounds;
-  private final PortalParticleMesh mesh = new PortalParticleMesh();
   final List<BlockPos> footprint;
   private SoundInstance ambient;
   private double closed = -1;
@@ -50,7 +47,7 @@ final class PortalVisual {
     variant = member.variant();
     markerTexture = PortalMarker.texture(variant, orange);
     animation = new PortalOpeningAnimation(born, false);
-    particles = new PortalParticleEffect(variant, orange, identity, born, now);
+    particles = new PortalParticleEffect(endpoint, variant, orange, identity, born, now);
 
     bounds = new AABB(endpoint.center(), endpoint.center()).inflate(4);
     footprint = PortalSurface.placementFootprint(endpoint).blocks();
@@ -58,11 +55,6 @@ final class PortalVisual {
 
   void unlink(double now) {
     animation.link(false, now);
-  }
-
-  boolean advanceClosing(double now) {
-    particles.advance(now);
-    return particles.finished();
   }
 
   void close(double now) {
@@ -78,7 +70,6 @@ final class PortalVisual {
   }
 
   void tick(double now, boolean ready, Vec3 camera) {
-    particles.advance(now);
     if (ready) animation.link(true, now);
     if (PortalixClientSettings.get().portalAmbientSound()
         && PortalAudioRouter.withinDistance(camera, endpoint.center(), AMBIENT_DISTANCE)) {
@@ -91,23 +82,15 @@ final class PortalVisual {
     } else stopAmbient();
   }
 
-  void submit(double now, ParticleView view, OrderedSubmitNodeCollector collection,
-      OrderedSubmitNodeCollector markers) {
-    var camera = view.position();
+  boolean visible(ParticleView view, OrderedSubmitNodeCollector markers) {
     if (client.level == null || !endpoint.dimension().equals(client.level.dimension())
-        || !view.frustum().test(bounds)) return;
-    if (markers != null) PortalMarker.submit(markers, endpoint, markerTexture, camera);
-    if (!footprintLoaded()) return;
-    particles.advance(now);
-    var geometry =
-        mesh.build(
-            particles,
-            endpoint,
-            view.right(),
-            view.up(),
-            client.options.particles().get() == ParticleStatus.ALL
-                ? 1
-                : client.options.particles().get() == ParticleStatus.DECREASED ? 2 : 8);
+        || !view.frustum().test(bounds)) return false;
+    if (markers != null) PortalMarker.submit(markers, endpoint, markerTexture, view.position());
+    return footprintLoaded();
+  }
+
+  void submit(double now, Vec3 camera, OrderedSubmitNodeCollector collection) {
+    var geometry = particles.geometry();
     if (closed >= 0 && geometry.isEmpty()) return;
     float open = animation.openingProgress(closed < 0 ? now : closed);
     if (closed < 0 && camera.subtract(endpoint.center()).dot(endpoint.normal()) > 0)
