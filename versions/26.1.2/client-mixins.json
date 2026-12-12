@@ -2,9 +2,6 @@
   "world.PortalLightUpdatesMixin": [
     "world.PortalTerrainDirtyMixin"
   ],
-  "world.PortalClientWorldEffectsMixin": [
-    "world.PortalWeatherEffectsMixin"
-  ],
   "gpu.ProjectionBufferMixin": [
     "clip.PostChainPrecompileMixin"
   ],

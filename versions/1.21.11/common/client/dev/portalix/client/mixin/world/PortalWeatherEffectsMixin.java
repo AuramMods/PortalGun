@@ -10,6 +10,7 @@ import dev.portalix.portal.geometry.PortalAperture;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
@@ -69,7 +70,7 @@ abstract class PortalWeatherEffectsMixin {
     }
     portalix$sampling = sampling;
     portalix$rainTimes.keySet().retainAll(
-        sampling.observers().stream().map(Observer::links).toList());
+        sampling.observers().stream().map(Observer::links).collect(Collectors.toSet()));
     int primaryRainTime = rainSoundTime;
     try {
       for (var observer : sampling.observers()) {
