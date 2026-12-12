@@ -7,11 +7,15 @@ import dev.portalix.portal.PortalRoutes;
 import dev.portalix.portal.geometry.PortalAperture;
 import dev.portalix.portal.geometry.PortalTransform;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class PortalSoundPropagation {
   private static final double SURFACE_OFFSET = 1e-4;
@@ -69,7 +73,10 @@ public final class PortalSoundPropagation {
       index = Suppliers.memoize(() -> RouteIndex.build(routes, 0, routes.size()));
     }
 
-    public List<Observer> observers(Vec3 listener, double range) {
+    private record Center(BlockPos position, PortalEndpoint exit) {}
+
+    public List<Observer> effectObservers(Vec3 listener, double range, BlockPos primary) {
+      var accepted = new HashSet<Center>();
       var observers = new ArrayList<Observer>();
       for (var route : routes) {
         var exit = route.links.getLast().exit().endpoint();
@@ -79,9 +86,16 @@ public final class PortalSoundPropagation {
         double radius = Math.hypot(opening.halfWidth, opening.halfHeight);
         Vec3 image = route.image(emitter);
         if (listener.distanceTo(image) - radius > range) continue;
-        if (route.bends(listener, emitter, image).distance - radius > range) continue;
         Vec3 position = route.firstTransform.point(listener);
         if (route.secondTransform != null) position = route.secondTransform.point(position);
+        var block = BlockPos.containing(position);
+        if (block.equals(primary)) continue;
+        var center = new Center(block, exit);
+        // Keep the first reachable route for weather and particles. A shorter route to
+        // this block can still succeed when an earlier one bends around a distant rim.
+        if (accepted.contains(center)) continue;
+        if (route.bends(listener, emitter, image).distance - radius > range) continue;
+        accepted.add(center);
         observers.add(new Observer(route.links, position, exit));
       }
       return List.copyOf(observers);
@@ -132,55 +146,115 @@ public final class PortalSoundPropagation {
         DoubleUnaryOperator distanceGain,
         double sourceRadius,
         Transmission transmission) {
+      return beginSearch(listener, emitter, distanceGain, sourceRadius, transmission).resolve(transmission);
+    }
+
+    public int size() {
+      return routes.size();
+    }
+
+    public PathSearch beginSearch(
+        Vec3 listener, Vec3 emitter, DoubleUnaryOperator distanceGain, double sourceRadius,
+        Transmission transmission) {
       double distance = listener.distanceTo(emitter);
       double directGain = Math.max(0, distanceGain.applyAsDouble(distance));
       double directTransmission = directGain > 0 ? transmission.gain(listener, emitter, sourceRadius) : 1;
-      var best = new Path(List.of(), emitter, directGain, directTransmission, distance);
-      if (routes.isEmpty()) return best;
-      var search = new PathSearch(listener, emitter, distanceGain, sourceRadius, transmission, best);
-      search.visit(index.get(), routes);
-      return search.best;
+      var direct = new Path(List.of(), emitter, directGain, directTransmission, distance);
+      return new PathSearch(this, listener, emitter, distanceGain, sourceRadius, direct);
     }
   }
 
-  private static final class PathSearch {
+  public static final class PathSearch {
+    private final Routes topology;
     private final Vec3 listener;
     private final Vec3 emitter;
     private final DoubleUnaryOperator distanceGain;
     private final double sourceRadius;
-    private final Transmission transmission;
+    private final double directGain;
     private final double farGain;
     private Path best;
+    private BitSet candidates;
 
-    PathSearch(Vec3 listener, Vec3 emitter, DoubleUnaryOperator distanceGain,
-        double sourceRadius, Transmission transmission, Path best) {
+    private PathSearch(Routes topology, Vec3 listener, Vec3 emitter, DoubleUnaryOperator distanceGain,
+        double sourceRadius, Path direct) {
+      this.topology = topology;
       this.listener = listener;
       this.emitter = emitter;
       this.distanceGain = distanceGain;
       this.sourceRadius = sourceRadius;
-      this.transmission = transmission;
-      this.best = best;
+      best = direct;
+      directGain = direct.gain();
       // Source's low-gain tail can fall below its far-distance floor.
-      farGain = Math.max(0, distanceGain.applyAsDouble(Double.POSITIVE_INFINITY));
+      farGain = topology.routes.isEmpty() ? 0 : Math.max(0, distanceGain.applyAsDouble(Double.POSITIVE_INFINITY));
     }
 
-    void visit(RouteIndex index, List<Route> routes) {
-      double shortest = Math.sqrt(index.entranceBounds.distanceToSqr(listener))
-          + index.middleDistance + Math.sqrt(index.exitBounds.distanceToSqr(emitter));
-      if (Math.max(farGain, distanceGain.applyAsDouble(shortest)) <= best.gain()) return;
+    /**
+     * Reuse only the read-only candidate bits. Equal attenuation functions must represent
+     * the same immutable curve. World transmission is still evaluated by resolve.
+     */
+    public boolean reuseScreen(@Nullable PathSearch previous) {
+      if (previous == null || previous.candidates == null || topology != previous.topology
+          || directGain != previous.directGain || !listener.equals(previous.listener)
+          || !emitter.equals(previous.emitter) || !distanceGain.equals(previous.distanceGain)) return false;
+      candidates = previous.candidates;
+      return true;
+    }
+
+    /** Optional worker phase. Only the direct gain and immutable acoustic geometry are needed. */
+    public void screen() {
+      candidates = new BitSet();
+      if (!topology.routes.isEmpty()) visit(topology.index.get(), null);
+    }
+
+    public Path resolve(Transmission transmission) {
+      if (topology.routes.isEmpty()) return best;
+      if (candidates == null) {
+        visit(topology.index.get(), transmission);
+      } else {
+        // The direct path was a lower bound. Recheck against the current winner in route
+        // order to preserve exact ties and avoid tracing losing paths through the world.
+        for (int i = candidates.nextSetBit(0); i >= 0; i = candidates.nextSetBit(i + 1)) {
+          var route = topology.routes.get(i);
+          var image = route.image(emitter);
+          if (competitive(listener.distanceTo(image))) consider(route, image, transmission);
+        }
+      }
+      return best;
+    }
+
+    private boolean competitive(double distance) {
+      return Math.max(farGain, distanceGain.applyAsDouble(distance)) > best.gain();
+    }
+
+    private boolean competitive(AABB entrance, double middle, AABB exit) {
+      return competitive(Math.sqrt(entrance.distanceToSqr(listener))
+          + middle + Math.sqrt(exit.distanceToSqr(emitter)));
+    }
+
+    private void consider(Route route, Vec3 image, Transmission transmission) {
+      // Different openings can map the emitter to the same image. Bound each physical
+      // segment separately before solving the bends, using the current winning gain.
+      if (!competitive(route.entranceBounds, route.middleDistance, route.exitBounds)) return;
+      var path = route.path(listener, emitter, image, distanceGain, sourceRadius, transmission, best.gain());
+      if (path != null) best = path;
+    }
+
+    private void visit(RouteIndex index, @Nullable Transmission transmission) {
+      if (!competitive(index.entranceBounds, index.middleDistance, index.exitBounds)) return;
       if (index.left != null) {
-        visit(index.left, routes);
-        visit(index.right, routes);
+        visit(index.left, transmission);
+        visit(index.right, transmission);
         return;
       }
       for (int i = index.from; i < index.to; i++) {
-        var route = routes.get(i);
+        var route = topology.routes.get(i);
         if (!route.frontFacing(listener, emitter)) continue;
-        Vec3 image = route.image(emitter);
-        double upperGain = Math.max(farGain, distanceGain.applyAsDouble(listener.distanceTo(image)));
-        if (upperGain <= best.gain()) continue;
-        Path path = route.path(listener, emitter, image, distanceGain, sourceRadius, transmission, best.gain());
-        if (path != null) best = path;
+        if (transmission == null) {
+          if (competitive(route.imageDistance(listener, emitter))) candidates.set(i);
+        } else {
+          Vec3 image = route.image(emitter);
+          if (competitive(listener.distanceTo(image))) consider(route, image, transmission);
+        }
       }
     }
   }
@@ -246,6 +320,10 @@ public final class PortalSoundPropagation {
     Vec3 image(Vec3 emitter) {
       return firstTransform.inversePoint(
           secondTransform == null ? emitter : secondTransform.inversePoint(emitter));
+    }
+
+    double imageDistance(Vec3 listener, Vec3 emitter) {
+      return listener.distanceTo(image(emitter));
     }
 
     Bends bends(Vec3 listener, Vec3 emitter, Vec3 image) {

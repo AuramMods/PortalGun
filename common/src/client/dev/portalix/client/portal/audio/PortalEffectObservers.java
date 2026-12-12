@@ -1,10 +1,8 @@
 package dev.portalix.client.portal.audio;
 
-import dev.portalix.api.PortalEndpoint;
 import dev.portalix.portal.PortalTopology;
 import dev.portalix.portal.audio.PortalSoundPropagation.Observer;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -15,8 +13,6 @@ import org.jspecify.annotations.Nullable;
 public final class PortalEffectObservers {
   private static final int NEAR_RADIUS = 16;
   private static final int FAR_RADIUS = 32;
-
-  private record Center(BlockPos position, PortalEndpoint exit) {}
 
   private PortalEffectObservers() {}
 
@@ -38,17 +34,13 @@ public final class PortalEffectObservers {
     double horizontal = horizontalRadius + 1.0;
     double vertical = verticalRadius + 1.0;
     double range = Math.sqrt(2 * horizontal * horizontal + vertical * vertical);
-    var remote = PortalAudioRouter.observers(listener, range);
+    var remote = PortalAudioRouter.effectObservers(listener, range, primary);
     if (remote.isEmpty()) return List.of();
-    var observers = new ArrayList<Observer>();
+    var observers = new ArrayList<Observer>(remote.size() + 1);
     observers.add(new Observer(List.of(), listener, null));
-    var centers = new HashSet<Center>();
     for (var observer : remote) {
       var exit = BlockPos.containing(observer.exit().center());
-      var position = BlockPos.containing(observer.position());
-      if (!position.equals(primary)
-          && level.getChunkSource().hasChunk(exit.getX() >> 4, exit.getZ() >> 4)
-          && centers.add(new Center(position, observer.exit())))
+      if (level.getChunkSource().hasChunk(exit.getX() >> 4, exit.getZ() >> 4))
         observers.add(observer);
     }
     return observers.size() == 1 ? List.of() : List.copyOf(observers);

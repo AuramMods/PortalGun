@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.portalix.api.PortalInstance;
 import dev.portalix.item.PortalixVariant;
+import dev.portalix.portal.PortalLink;
 import dev.portalix.portal.PortalTopology;
 import dev.portalix.portal.audio.PortalSoundPropagation;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,6 +25,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.valueproviders.ConstantFloat;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -31,6 +34,44 @@ class PortalAudioRouterTest {
   static void bootstrapMinecraft() {
     SharedConstants.tryDetectVersion();
     Bootstrap.bootStrap();
+  }
+
+  @Test
+  void screenedRoutesMatchSerialPlaybackAndOnlyTraceOnTheOwnerThread() {
+    var links = new ArrayList<PortalLink>();
+    var sounds = new ArrayList<SoundInstance>();
+    for (int i = 0; i < 12; i++) {
+      var front = endpoint(new Vec3(i * 2, 100, 0), Direction.SOUTH);
+      var back = endpoint(new Vec3(i * 2, 100, 10), Direction.NORTH);
+      links.addAll(PortalTopology.linkPair(new UUID(0, i),
+          new PortalInstance(front, 0, 2 * i + 1, PortalixVariant.STANDARD),
+          new PortalInstance(back, 0, 2 * i + 2, PortalixVariant.STANDARD)));
+      sounds.add(new PositionalSound(back.center().add(0, 0, -1), false));
+    }
+    var topology = PortalSoundPropagation.prepare(links);
+    assertTrue(topology.size() >= 64);
+    var owner = Thread.currentThread();
+    PortalSoundPropagation.Transmission trace = (start, end, radius) -> {
+      assertSame(owner, Thread.currentThread());
+      return end.x > 8 && start.z < 5 ? .2 : 1;
+    };
+    try {
+      PortalAudioRouter.configure(() -> topology, trace);
+      PortalAudioRouter.updateListener(new Vec3(4, 100, 1));
+      var updates = PortalAudioRouter.updates(sounds, trace);
+      assertEquals(sounds.size(), updates.size());
+      assertTrue(updates.values().stream().anyMatch(playback -> !playback.route().isEmpty()));
+      for (var sound : sounds) assertEquals(PortalAudioRouter.playback(sound), updates.get(sound));
+      var repeated = PortalAudioRouter.updates(sounds, trace);
+      for (var sound : sounds) assertEquals(updates.get(sound), repeated.get(sound));
+
+      PortalAudioRouter.updateListener(new Vec3(19, 100, 8));
+      var moved = PortalAudioRouter.updates(sounds, trace);
+      for (var sound : sounds) assertEquals(PortalAudioRouter.playback(sound), moved.get(sound));
+    } finally {
+      PortalAudioRouter.reset();
+      PortalAudioRouter.configure(() -> PortalTopology.soundRoutes(null), (start, end, radius) -> 1);
+    }
   }
 
   @ParameterizedTest

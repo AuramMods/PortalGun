@@ -9,9 +9,12 @@ import dev.portalix.portal.geometry.PortalAperture;
 import dev.portalix.sound.SourceSoundAttenuation;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.UUID;
 import java.util.function.DoubleUnaryOperator;
+import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -21,6 +24,82 @@ class PortalSoundPropagationTest {
 
   static Stream<PortalEndpoint> portals() {
     return orientations().stream().map(portal -> at(portal, new Vec3(1, 10, -3)));
+  }
+
+  @Test
+  void reusingScreenStillTracesOcclusionAndRequiresTheSameGeometryAndGain() {
+    var link = wallPair(0);
+    var routes = PortalSoundPropagation.prepare(List.of(link));
+    var listener = new Vec3(0, 10, 1);
+    var emitter = new Vec3(0, 10, 9);
+    DoubleUnaryOperator gain = distance -> 1 / (1 + distance);
+    PortalSoundPropagation.Transmission open = (a, b, radius) -> 1;
+    var first = routes.beginSearch(listener, emitter, gain, 0, open);
+    first.screen();
+    assertEquals(List.of(link), first.resolve(open).links());
+
+    PortalSoundPropagation.Transmission blocked =
+        (a, b, radius) -> a.equals(listener) && b.equals(emitter) ? 1 : 0;
+    var next = routes.beginSearch(listener, emitter, gain, 0, blocked);
+    assertTrue(next.reuseScreen(first));
+    var result = next.resolve(blocked);
+    assertTrue(result.links().isEmpty());
+    assertEquals(routes.findPath(listener, emitter, gain, 0, blocked), result);
+    assertFalse(routes.beginSearch(listener, emitter, gain, 0, (a, b, radius) -> .5).reuseScreen(first));
+    assertFalse(routes.beginSearch(listener.add(.001, 0, 0), emitter, gain, 0, open).reuseScreen(first));
+    assertFalse(routes.beginSearch(listener, emitter.add(.001, 0, 0), gain, 0, open).reuseScreen(first));
+    assertFalse(routes.beginSearch(listener, emitter, distance -> gain.applyAsDouble(distance),
+        0, open).reuseScreen(first));
+    assertFalse(PortalSoundPropagation.prepare(List.of(link.inverse()))
+        .beginSearch(listener, emitter, gain, 0, open).reuseScreen(first));
+  }
+
+  @Test
+  void coincidentImagesStillCompeteThroughDifferentPhysicalOpenings() {
+    var close = wallPair(0);
+    var farther = wallPair(2);
+    var listener = new Vec3(0, 10, 1);
+    var emitter = new Vec3(0, 10, 9);
+    var routes = PortalSoundPropagation.prepare(List.of(wallPair(14), close, farther));
+    DoubleUnaryOperator gain = distance -> 1 / (1 + distance);
+    PortalSoundPropagation.Transmission cover =
+        (a, b, radius) -> a.equals(listener) && b.z < 1 && b.x < 1 ? 0 : 1;
+    var expected = PortalSoundPropagation.prepare(List.of(farther))
+        .findPath(listener, emitter, gain, 0, cover);
+    assertEquals(List.of(farther), expected.links());
+    assertEquals(expected, routes.findPath(listener, emitter, gain, 0, cover));
+    var screened = routes.beginSearch(listener, emitter, gain, 0, cover);
+    screened.screen();
+    assertEquals(expected, screened.resolve(cover));
+  }
+
+  @Test
+  void effectCentersKeepTheFirstReachableRoutePerExitAndBlock() {
+    var far = wallPair(14);
+    var near = wallPair(2);
+    var last = wallPair(0);
+    var routes = PortalSoundPropagation.prepare(List.of(far, near, last));
+    var listener = new Vec3(.25, 10, 2);
+    var primary = BlockPos.containing(listener);
+    var target = new Vec3(.25, 10, 22);
+    var observers = routes.effectObservers(listener, 15, primary);
+    var samePosition = observers.stream().filter(o -> o.position().equals(target)).toList();
+    assertTrue(samePosition.size() >= 2, "one block can be reached through different exits");
+    var exit = last.exit().endpoint();
+    assertEquals(List.of(new PortalSoundPropagation.Observer(List.of(near, last), target, exit)),
+        samePosition.stream().filter(o -> o.exit().equals(exit)).toList());
+    // At longer range the earlier path is valid too and must win even if it is longer.
+    assertEquals(List.of(new PortalSoundPropagation.Observer(List.of(far, last), target, exit)),
+        routes.effectObservers(listener, 50, primary).stream()
+            .filter(o -> o.position().equals(target) && o.exit().equals(exit)).toList());
+    assertTrue(routes.effectObservers(listener, 50, BlockPos.containing(target)).stream()
+        .noneMatch(o -> o.position().equals(target)));
+  }
+
+  private static PortalLink wallPair(int x) {
+    var pair = link(endpoint(new Vec3(x, 10, 0), Vec3.Z_AXIS, Vec3.Y_AXIS),
+        endpoint(new Vec3(x, 10, 10), new Vec3(0, 0, -1), Vec3.Y_AXIS));
+    return new PortalLink(new UUID(0, x), 2, pair.entrance(), pair.exit());
   }
 
   @ParameterizedTest
@@ -84,7 +163,7 @@ class PortalSoundPropagationTest {
     double gap = normalX == 0 ? 4 : .1;
     var secondTemplate = link(endpoint(new Vec3(100 + offset, 10, gap), new Vec3(normalX, 0, normalZ), new Vec3(0, 1, 0)),
         endpoint(new Vec3(200, 10, 0), new Vec3(0, 0, 1), new Vec3(0, 1, 0)));
-    var second = new PortalLink(new java.util.UUID(9, 8), 2, secondTemplate.entrance(), secondTemplate.exit());
+    var second = new PortalLink(new UUID(9, 8), 2, secondTemplate.entrance(), secondTemplate.exit());
     Vec3 listener = first.entrance().endpoint().center().add(0, 0, 2);
     Vec3 emitter = second.exit().endpoint().center().add(0, 0, 3);
     var segments = new ArrayList<Segment>();
