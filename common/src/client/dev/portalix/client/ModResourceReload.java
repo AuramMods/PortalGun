@@ -21,6 +21,7 @@ public final class ModResourceReload extends SimplePreparableReloadListener<Void
   private static boolean bundledPortalShaders;
   private static boolean bundledParticleShaders;
   private static boolean bundledPortalRefraction;
+  private static boolean bundledPortalParticleTransform;
 
   private ModResourceReload() {}
 
@@ -41,6 +42,10 @@ public final class ModResourceReload extends SimplePreparableReloadListener<Void
 
   public static boolean bundledParticleShaders() {
     return bundledParticleShaders;
+  }
+
+  public static boolean bundledPortalParticleTransform() {
+    return bundledPortalParticleTransform;
   }
 
   public static boolean bundledPortalRefraction() {
@@ -76,6 +81,7 @@ public final class ModResourceReload extends SimplePreparableReloadListener<Void
         && vanillaScreenQuad
         && bundledShaders(resources, "shaders/core/source_particle.vsh",
             "shaders/core/source_particle.fsh", "shaders/core/shot_light_composite.fsh");
+    bundledPortalParticleTransform = sharedShaders && bundledShaders(resources, "shaders/core/portal_particle.vsh");
     bundledPortalRefraction = sharedShaders && VanillaShaderResources.bundledPortalRefraction(resources);
     bundledPortalShaders = sharedShaders
         && bundledShaders(resources, "shaders/core/portal.fsh", "shaders/core/portal.vsh",

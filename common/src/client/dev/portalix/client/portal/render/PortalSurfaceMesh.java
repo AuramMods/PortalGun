@@ -2,6 +2,7 @@ package dev.portalix.client.portal.render;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.portalix.api.PortalEndpoint;
+import dev.portalix.client.particle.PortalParticleMesh;
 import dev.portalix.portal.geometry.PortalAperture;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,13 +21,27 @@ public final class PortalSurfaceMesh {
   public static final float SOURCE_Y = HEIGHT / 112;
   public static final float NORMAL_OFFSET = .25F * SOURCE_X;
 
-  private PortalSurfaceMesh() {}
+  private static final Vector4fc[] PLANES = {
+      new Vector4f(0, 0, 0, 1),
+      new Vector4f(1, 0, 0, 1), new Vector4f(-1, 0, 0, 1),
+      new Vector4f(0, 1, 0, 1), new Vector4f(0, -1, 0, 1)
+  };
+
+  // Scratch belongs to one submit group. Basis and visible batches are consumed
+  // immediately, but older renderers can defer writing a polygon until the draw.
+  private final Matrix4f basis = new Matrix4f();
+  private final Matrix4f particleClip = new Matrix4f();
+  private final List<PortalParticleMesh.Batch> visible = new ArrayList<>();
+  private final List<Vertex> corners = new ArrayList<>();
+  private final List<Vertex> scratch = new ArrayList<>();
+
+  PortalSurfaceMesh() {}
 
   public record Vertex(Vec3 point, float u, float v) {}
 
-  static Matrix4f basis(PortalEndpoint portal) {
+  Matrix4fc basis(PortalEndpoint portal) {
     Vec3 right = portal.right(), up = portal.up(), normal = portal.normal();
-    return new Matrix4f()
+    return basis.identity()
         .setColumn(0, new Vector4f((float) right.x, (float) right.y, (float) right.z, 0))
         .setColumn(1, new Vector4f((float) up.x, (float) up.y, (float) up.z, 0))
         .setColumn(2, new Vector4f((float) normal.x, (float) normal.y, (float) normal.z, 0));
@@ -49,6 +64,23 @@ public final class PortalSurfaceMesh {
         .m31(tintedRim ? 1 : 0)
         .m32(zeroToOneDepth ? 1 : 0)
         .m33(UV_SCALE);
+  }
+
+  List<PortalParticleMesh.Batch> visibleParticles(
+      List<PortalParticleMesh.Batch> batches, Matrix4fc viewProjection, Matrix4fc basis,
+      Vec3 center, float opening) {
+    // Match portal_particle.vsh in the actual cropped viewport. Only test the four side
+    // planes, independent of depth convention. Pad clip space for float roundoff at edges.
+    var clip = particleClip.set(viewProjection)
+        .translate((float) center.x, (float) center.y, (float) center.z)
+        .mul(basis).scale(PortalOpeningAnimation.apertureScale(opening));
+    clip.m02(0).m12(0).m22(0).m32(0).m33(clip.m33() + 1e-4F * (1 + Math.abs(clip.m33())));
+    visible.clear();
+    for (int i = 0; i < batches.size(); i++) {
+      var batch = batches.get(i);
+      if (batch.extent().visible(clip)) visible.add(batch);
+    }
+    return visible;
   }
 
   static Matrix4f particleTextureTransform(
@@ -90,23 +122,20 @@ public final class PortalSurfaceMesh {
     return true;
   }
 
-  public static List<Vertex> mesh(PortalEndpoint portal, Vec3 camera, Matrix4fc projection) {
-    var polygon = new ArrayList<Vertex>();
+  List<Vertex> mesh(PortalEndpoint portal, Vec3 camera, Matrix4fc projection) {
+    var polygon = corners;
+    var clipped = scratch;
+    polygon.clear();
     for (int index = 0; index < 4; index++) polygon.add(corner(portal, camera, index));
-    var planes =
-        List.of(
-            new Vector4f(0, 0, 0, 1),
-            new Vector4f(1, 0, 0, 1),
-            new Vector4f(-1, 0, 0, 1),
-            new Vector4f(0, 1, 0, 1),
-            new Vector4f(0, -1, 0, 1));
-    for (var plane : planes) {
+    var point = new Vector4f();
+    for (var plane : PLANES) {
       if (polygon.isEmpty()) return List.of();
-      var clipped = new ArrayList<Vertex>();
+      clipped.clear();
       var before = polygon.getLast();
-      double a = projection.transform(new Vector4f(before.point.toVector3f(), 1)).dot(plane);
-      for (var after : polygon) {
-        double b = projection.transform(new Vector4f(after.point.toVector3f(), 1)).dot(plane);
+      double a = distance(before.point, projection, point, plane);
+      for (int i = 0; i < polygon.size(); i++) {
+        var after = polygon.get(i);
+        double b = distance(after.point, projection, point, plane);
         if ((a >= 0) != (b >= 0)) {
           double t = a / (a - b);
           clipped.add(
@@ -119,9 +148,15 @@ public final class PortalSurfaceMesh {
         before = after;
         a = b;
       }
+      var previous = polygon;
       polygon = clipped;
+      clipped = previous;
     }
     return List.copyOf(polygon);
+  }
+
+  private static float distance(Vec3 point, Matrix4fc projection, Vector4f temp, Vector4fc plane) {
+    return projection.transform(temp.set((float) point.x, (float) point.y, (float) point.z, 1)).dot(plane);
   }
 
   static Vertex corner(PortalEndpoint portal, Vec3 origin, int index) {

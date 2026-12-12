@@ -322,19 +322,20 @@ public final class PortalSurfaceRenderer implements FeatureRenderer<PortalSurfac
     boolean shaderPack = IrisShaders.active();
     boolean oit = Minecraft.getInstance().gameRenderer.useImprovedTransparency();
     boolean nativeOit = oit && !shaderPack && ModResourceReload.bundledPortalRefraction();
+    var surfaces = new PortalSurfaceMesh();
     Matrix4f viewProjection = null;
     StagedVertexBuffer staged = context.stagedVertexBuffer();
     List<PreparedDraw> draws = new ArrayList<>();
     boolean solid = false;
     for (var submit : submits) {
       var endpoint = submit.endpoint;
-      var basis = PortalSurfaceMesh.basis(endpoint);
+      var basis = surfaces.basis(endpoint);
       List<PortalSurfaceMesh.Vertex> mesh = List.of();
       if (submit.surface && submit.open > 0) {
         if (viewProjection == null)
           viewProjection =
               PortalSceneManager.surfaceProjection().mul(RenderSystem.getModelViewMatrixCopy());
-        mesh = PortalSurfaceMesh.mesh(endpoint, submit.camera, viewProjection);
+        mesh = surfaces.mesh(endpoint, submit.camera, viewProjection);
       }
       if (mesh.size() >= 3) {
         solid = true;
@@ -412,6 +413,13 @@ public final class PortalSurfaceRenderer implements FeatureRenderer<PortalSurfac
       if (submit.particles.isEmpty()) continue;
       Vec3 plane = endpoint.center().subtract(submit.camera);
       Vec3 center = plane.add(endpoint.normal().scale(PortalSurfaceMesh.NORMAL_OFFSET));
+      var batches = submit.particles;
+      if (ModResourceReload.bundledPortalParticleTransform()) {
+        if (viewProjection == null)
+          viewProjection = PortalSceneManager.surfaceProjection().mul(RenderSystem.getModelViewMatrixCopy());
+        batches = surfaces.visibleParticles(batches, viewProjection, basis, center, submit.open);
+        if (batches.isEmpty()) continue;
+      }
       var transform =
           RenderSystem.getDynamicUniforms()
               .writeTransform(
@@ -420,11 +428,8 @@ public final class PortalSurfaceRenderer implements FeatureRenderer<PortalSurfac
                   new Vector3f((float) center.x, (float) center.y, (float) center.z),
                   PortalSurfaceMesh.particleTextureTransform(
                       basis, plane, submit.open, submit.active, MinecraftRenderAccess.zeroToOneDepth()));
-      for (var batch : submit.particles) {
-        var texture =
-            context
-                .textureManager()
-                .getTexture(PortalixMod.id("textures/portals/" + batch.texture() + ".png"));
+      for (var batch : batches) {
+        var texture = context.textureManager().getTexture(batch.texture());
         List<PreparedRenderType.Texture> bindings = new ArrayList<>();
         bindings.add(
             new PreparedRenderType.Texture(
@@ -567,12 +572,23 @@ public final class PortalSurfaceRenderer implements FeatureRenderer<PortalSurfac
     var depth = IrisEffectTarget.depth(target);
     if (group.backgroundRegion != null)
       copyBackground(group.background, color.texture(), group.backgroundRegion);
-    for (SurfaceDraw draw : draws) {
-      if (draw.particles != null) {
-        var geometry = updateParticleGeometry(draw.particles).info();
-        drawToTarget(draw.renderType, geometry, color, depth);
-      } else if (draw.geometry != null) {
-        drawToTarget(draw.renderType, draw.geometry, color, depth);
+    // Upload persistent ribbons before opening the pass. Texture copies and buffer uploads
+    // cannot be encoded inside it. All draws in this group use the same attachments.
+    for (int i = 0; i < draws.size(); i++) {
+      var draw = draws.get(i);
+      if (draw.particles != null)
+        draws.set(i, new SurfaceDraw(draw.renderType, updateParticleGeometry(draw.particles).info(), null));
+    }
+    try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+        () -> "Portal surfaces", color, Optional.empty(), depth, OptionalDouble.empty())) {
+      for (var draw : draws) {
+        if (draw.geometry == null) continue;
+        var type = draw.renderType;
+        var pipeline = IrisEffectTarget.pipeline(type.pipeline(), color.texture().getFormat());
+        if (pipeline != type.pipeline())
+          type = new PreparedRenderType(
+              type.name(), pipeline, null, type.dynamicTransforms(), type.scissorState(), type.textures());
+        type.drawFromBuffer(draw.geometry, pass);
       }
     }
   }
@@ -584,19 +600,6 @@ public final class PortalSurfaceRenderer implements FeatureRenderer<PortalSurfac
     RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
         source, background.texture, 0, region.x(), region.y(),
         region.x(), region.y(), region.width(), region.height());
-  }
-
-  private static void drawToTarget(
-      PreparedRenderType type, StagedVertexBuffer.ExecuteInfo geometry,
-      GpuTextureView color, GpuTextureView depth) {
-    var pipeline = IrisEffectTarget.pipeline(type.pipeline(), color.texture().getFormat());
-    if (pipeline != type.pipeline())
-      type = new PreparedRenderType(
-          type.name(), pipeline, null, type.dynamicTransforms(), type.scissorState(), type.textures());
-    try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-        type::name, color, Optional.empty(), depth, OptionalDouble.empty())) {
-      type.drawFromBuffer(geometry, pass);
-    }
   }
 
   @Override

@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -15,6 +16,7 @@ public final class PortalFrameTerrainBudget {
   private static long availableNanos;
   private static long remainingNanos;
   private static int unclaimedViews;
+  private static boolean remoteWork;
   private static long previousFrameAt;
   private static long averageFrameNanos;
   private static final Map<LevelRenderer, Allocation> views = new IdentityHashMap<>();
@@ -37,17 +39,26 @@ public final class PortalFrameTerrainBudget {
         ? 1_000_000_000L / fps : averageFrameNanos;
     availableNanos = targetNanos / 10;
     remainingNanos = availableNanos;
-    preparing.clear();
-    preparing.add(client.levelRenderer);
-    unclaimedViews = 1;
     views.clear();
+    planViews(client.levelRenderer, 0, List.of());
   }
 
   public static void planViews(int remoteViews, Collection<LevelRenderer> remoteRenderers) {
+    planViews(Minecraft.getInstance().levelRenderer, remoteViews, remoteRenderers);
+  }
+
+  static void planViews(LevelRenderer primary, int remoteViews, Collection<LevelRenderer> remoteRenderers) {
+    remoteWork = remoteViews > 0;
     unclaimedViews = Math.max(0, remoteViews + 1 - views.size());
     preparing.clear();
-    preparing.add(Minecraft.getInstance().levelRenderer);
+    preparing.add(primary);
     preparing.addAll(remoteRenderers);
+  }
+
+  public static long deferredWorkerTime(long frameNanos) {
+    // Limit the whole deferred queue once, before Sodium subtracts outstanding work.
+    // A half-frame per worker spreads mesh completions across frames while the exit fills in.
+    return remoteWork ? frameNanos / 2 : frameNanos;
   }
 
   public static void release(LevelRenderer view) {

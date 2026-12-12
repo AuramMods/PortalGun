@@ -1,6 +1,7 @@
 package dev.portalix.client.particle;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.portalix.PortalixMod;
 import dev.portalix.api.PortalEndpoint;
 import dev.portalix.client.particle.SourceParticleProgram.Renderer;
 import dev.portalix.client.portal.render.PortalSurfaceMesh;
@@ -10,14 +11,16 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 public final class PortalParticleMesh {
   private static final Map<String, Material> MATERIALS = materials();
 
   private record Material(
-      String texture, int width, int orientation, boolean additive, boolean refract) {}
+      Identifier texture, int width, int orientation, boolean additive, boolean refract) {}
 
   private static Map<String, Material> materials() {
     var definitions = ModAssetLoader.json("/assets/portalix/portals/materials.json");
@@ -30,7 +33,7 @@ public final class PortalParticleMesh {
               materials.put(
                   name,
                   new Material(
-                      material.get("texture").getAsString(),
+                      PortalixMod.id("textures/portals/" + material.get("texture").getAsString() + ".png"),
                       material.get("textureWidth").getAsInt(),
                       material.get("orientation").getAsInt(),
                       material.get("additive").getAsBoolean(),
@@ -41,11 +44,28 @@ public final class PortalParticleMesh {
 
   public record Vertex(float x, float y, float z, float u, float v, int color) {}
 
+  public record Extent(float x, float y, float z) {
+    static Extent of(List<Vertex> vertices) {
+      float x = 0, y = 0, z = 0;
+      for (var vertex : vertices) {
+        x = Math.max(x, Math.abs(vertex.x));
+        y = Math.max(y, Math.abs(vertex.y));
+        z = Math.max(z, Math.abs(vertex.z));
+      }
+      return new Extent(x, y, z);
+    }
+
+    public boolean visible(Matrix4fc clip) {
+      return clip.testAab(-x, -y, -z, x, y, z);
+    }
+  }
+
   public record Batch(
-      String texture,
+      Identifier texture,
       boolean refract,
       boolean additive,
       List<Vertex> vertices,
+      Extent extent,
       Object persistentKey) {
     public void write(VertexConsumer builder) {
       for (var vertex : vertices)
@@ -138,6 +158,7 @@ public final class PortalParticleMesh {
                   material.refract,
                   material.additive,
                   List.copyOf(vertices),
+                  Extent.of(vertices),
                   rope ? collection : null);
       cache.put(collection, new Cached(collection.simulation.revision(), right, up, stride, batch));
       if (batch != null) result.add(batch);

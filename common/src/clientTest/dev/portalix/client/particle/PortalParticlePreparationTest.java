@@ -67,6 +67,7 @@ class PortalParticlePreparationTest {
           var b = actual.get(j);
           assertEquals(a.texture(), b.texture());
           assertEquals(a.vertices(), b.vertices());
+          assertEquals(a.extent(), b.extent());
           assertEquals(a.persistentKey() == null, b.persistentKey() == null);
         }
       }

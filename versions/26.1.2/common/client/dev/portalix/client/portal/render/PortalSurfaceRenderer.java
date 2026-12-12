@@ -255,17 +255,18 @@ public final class PortalSurfaceRenderer {
     PortalScreenRegion backgroundRegion = null;
     boolean bundledShaders = ModResourceReload.bundledPortalShaders();
     boolean shaderPack = IrisShaders.active();
+    var surfaces = new PortalSurfaceMesh();
     Matrix4f viewProjection = null;
     List<PreparedDraw> draws = new ArrayList<>(submits.size());
     for (var submit : submits) {
       var endpoint = submit.endpoint;
-      var basis = PortalSurfaceMesh.basis(endpoint);
+      var basis = surfaces.basis(endpoint);
       List<PortalSurfaceMesh.Vertex> mesh = List.of();
       if (submit.surface && submit.open > 0) {
         if (viewProjection == null)
           viewProjection =
               PortalSceneManager.surfaceProjection().mul(RenderSystem.getModelViewMatrix());
-        mesh = PortalSurfaceMesh.mesh(endpoint, submit.camera, viewProjection);
+        mesh = surfaces.mesh(endpoint, submit.camera, viewProjection);
       }
       if (mesh.size() >= 3) {
         var region = bundledShaders
@@ -333,6 +334,13 @@ public final class PortalSurfaceRenderer {
       if (submit.particles.isEmpty()) continue;
       Vec3 plane = endpoint.center().subtract(submit.camera);
       Vec3 center = plane.add(endpoint.normal().scale(PortalSurfaceMesh.NORMAL_OFFSET));
+      var batches = submit.particles;
+      if (ModResourceReload.bundledPortalParticleTransform()) {
+        if (viewProjection == null)
+          viewProjection = PortalSceneManager.surfaceProjection().mul(RenderSystem.getModelViewMatrix());
+        batches = surfaces.visibleParticles(batches, viewProjection, basis, center, submit.open);
+        if (batches.isEmpty()) continue;
+      }
       var transform =
           RenderSystem.getDynamicUniforms()
               .writeTransform(
@@ -341,11 +349,8 @@ public final class PortalSurfaceRenderer {
                   new Vector3f((float) center.x, (float) center.y, (float) center.z),
                   PortalSurfaceMesh.particleTextureTransform(
                       basis, plane, submit.open, submit.active, MinecraftRenderAccess.zeroToOneDepth()));
-      for (var batch : submit.particles) {
-        var texture =
-            client
-                .getTextureManager()
-                .getTexture(PortalixMod.id("textures/portals/" + batch.texture() + ".png"));
+      for (var batch : batches) {
+        var texture = client.getTextureManager().getTexture(batch.texture());
         List<PortalDraw.Texture> bindings = new ArrayList<>();
         bindings.add(
             new PortalDraw.Texture(

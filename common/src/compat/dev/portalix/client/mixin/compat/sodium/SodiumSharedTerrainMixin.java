@@ -199,6 +199,13 @@ abstract class SodiumSharedTerrainMixin implements SharedSodiumTerrain {
         });
   }
 
+  @ModifyArg(method = "updateChunks", at = @At(value = "INVOKE", target =
+      "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkBuilder;getTotalRemainingDuration(J)J"),
+      index = 0)
+  private long portalix$deferredWorkerTime(long frameNanos) {
+    return PortalFrameTerrainBudget.deferredWorkerTime(frameNanos);
+  }
+
   @Inject(method = "submitDeferredSectionTasks", at = @At("HEAD"), cancellable = true)
   private void portalix$nearestWork(
       ChunkJobCollector collector, UploadResourceBudget budget, CallbackInfo ci) {

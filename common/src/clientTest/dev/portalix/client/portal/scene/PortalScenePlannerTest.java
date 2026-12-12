@@ -108,7 +108,7 @@ class PortalScenePlannerTest {
   void partialExitClippingReducesTheProjectedBounds() {
     var root = root();
     var entrance = ClientPortalFixtures.endpoint(new Vec3(0, 0, -4), Direction.SOUTH);
-    var bounds = PortalScreenVisibility.project(entrance, root.pos, root.projectionMatrix,
+    var bounds = new PortalScreenVisibility().project(entrance, root.pos, root.projectionMatrix,
         PortalScreenVisibility.SCREEN, new PortalCullPlane(1, 0, 0, 0));
     assertNotNull(bounds);
     assertEquals(0, bounds.left(), 1e-6);
@@ -183,7 +183,7 @@ class PortalScenePlannerTest {
     camera.orientation.set(first.transform().rotation().mul(root.orientation));
     camera.viewRotationMatrix.rotation(new Quaternionf(camera.orientation).conjugate()).mulLocal(modelView);
     var viewProjection = new Matrix4f(root.projectionMatrix).mul(camera.viewRotationMatrix);
-    assertEquals(PortalScreenVisibility.project(second.entrance().endpoint(), camera.pos,
+    assertEquals(new PortalScreenVisibility().project(second.entrance().endpoint(), camera.pos,
         viewProjection, parent.bounds(), null), child.bounds());
   }
 

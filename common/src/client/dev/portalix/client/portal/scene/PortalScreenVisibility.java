@@ -3,7 +3,6 @@ package dev.portalix.client.portal.scene;
 import dev.portalix.api.PortalEndpoint;
 import dev.portalix.client.portal.clip.PortalCullPlane;
 import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
@@ -11,9 +10,12 @@ import org.joml.Vector4f;
 final class PortalScreenVisibility {
   static final Bounds SCREEN = new Bounds(-1, -1, 1, 1);
 
-  private PortalScreenVisibility() {}
+  // One pair of clip buffers per plan. Only the immutable bounds escape to a view.
+  private Polygon polygon = new Polygon();
+  private Polygon scratch = new Polygon();
+  private final Vector4f plane = new Vector4f();
 
-  static Bounds project(
+  Bounds project(
       PortalEndpoint portal, Vec3 cameraPosition, Matrix4fc viewProjection, Bounds parent,
       PortalCullPlane exitPlane) {
     if (parent == null) return null;
@@ -31,7 +33,7 @@ final class PortalScreenVisibility {
       if (exitPlane == null || exitPlane.distance(eyeOnPortal.x, eyeOnPortal.y, eyeOnPortal.z) >= 0)
         return parent;
     }
-    List<Vector4f> polygon = new ArrayList<>(4);
+    polygon.size = 0;
     var rightAxis = portalRight.scale(portal.width() / 2);
     var upAxis = portal.up().scale(portal.height() / 2);
     for (int i = 0; i < 4; i++) {
@@ -41,23 +43,22 @@ final class PortalScreenVisibility {
               .add(i == 0 || i == 3 ? rightAxis.reverse() : rightAxis)
               .add(i < 2 ? upAxis.reverse() : upAxis)
               .subtract(cameraPosition);
-      polygon.add(new Vector4f((float) corner.x, (float) corner.y, (float) corner.z, 1));
+      polygon.next().set((float) corner.x, (float) corner.y, (float) corner.z, 1);
     }
     if (exitPlane != null) {
-      var plane = exitPlane.relativeTo(cameraPosition);
-      polygon = clip(polygon, new Vector4f((float) plane.x(), (float) plane.y(), (float) plane.z(),
-          (float) plane.offset()), 0);
-      if (polygon.isEmpty()) return null;
+      var relativePlane = exitPlane.relativeTo(cameraPosition);
+      if (!clip(plane.set((float) relativePlane.x(), (float) relativePlane.y(),
+          (float) relativePlane.z(), (float) relativePlane.offset()), 0)) return null;
     }
-    for (var corner : polygon) viewProjection.transform(corner);
-    polygon = clip(polygon, new Vector4f(0, 0, 0, 1), 1.0e-5F);
-    polygon = clip(polygon, new Vector4f(1, 0, 0, (float) -parent.left), 0);
-    polygon = clip(polygon, new Vector4f(-1, 0, 0, (float) parent.right), 0);
-    polygon = clip(polygon, new Vector4f(0, 1, 0, (float) -parent.bottom), 0);
-    polygon = clip(polygon, new Vector4f(0, -1, 0, (float) parent.top), 0);
-    if (polygon.isEmpty()) return null;
+    for (int i = 0; i < polygon.size; i++) viewProjection.transform(polygon.vertices.get(i));
+    if (!clip(plane.set(0, 0, 0, 1), 1.0e-5F)
+        || !clip(plane.set(1, 0, 0, (float) -parent.left), 0)
+        || !clip(plane.set(-1, 0, 0, (float) parent.right), 0)
+        || !clip(plane.set(0, 1, 0, (float) -parent.bottom), 0)
+        || !clip(plane.set(0, -1, 0, (float) parent.top), 0)) return null;
     double left = 1, bottom = 1, right = -1, top = -1;
-    for (Vector4f vertex : polygon) {
+    for (int i = 0; i < polygon.size; i++) {
+      var vertex = polygon.vertices.get(i);
       double x = vertex.x / vertex.w, y = vertex.y / vertex.w;
       left = Math.min(left, x);
       bottom = Math.min(bottom, y);
@@ -67,19 +68,32 @@ final class PortalScreenVisibility {
     return new Bounds(left, bottom, right, top);
   }
 
-  private static List<Vector4f> clip(List<Vector4f> polygon, Vector4f plane, float threshold) {
-    List<Vector4f> result = new ArrayList<>();
-    if (polygon.isEmpty()) return result;
-    Vector4f before = polygon.getLast();
+  private boolean clip(Vector4f plane, float threshold) {
+    scratch.size = 0;
+    Vector4f before = polygon.vertices.get(polygon.size - 1);
     float a = before.dot(plane) - threshold;
-    for (Vector4f after : polygon) {
+    for (int i = 0; i < polygon.size; i++) {
+      var after = polygon.vertices.get(i);
       float b = after.dot(plane) - threshold;
-      if ((a >= 0) != (b >= 0)) result.add(new Vector4f(before).lerp(after, a / (a - b)));
-      if (b >= 0) result.add(after);
+      if ((a >= 0) != (b >= 0)) scratch.next().set(before).lerp(after, a / (a - b));
+      if (b >= 0) scratch.next().set(after);
       before = after;
       a = b;
     }
-    return result;
+    var previous = polygon;
+    polygon = scratch;
+    scratch = previous;
+    return polygon.size != 0;
+  }
+
+  private static final class Polygon {
+    final ArrayList<Vector4f> vertices = new ArrayList<>(8);
+    int size;
+
+    Vector4f next() {
+      if (size == vertices.size()) vertices.add(new Vector4f());
+      return vertices.get(size++);
+    }
   }
 
   record Bounds(double left, double bottom, double right, double top) {}

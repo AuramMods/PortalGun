@@ -1,10 +1,16 @@
 package dev.portalix.client.portal.render;
 
 import static dev.portalix.test.ClientPortalFixtures.endpoint;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.portalix.api.PortalEndpoint;
+import dev.portalix.client.particle.PortalParticleMesh.Batch;
+import dev.portalix.client.particle.PortalParticleMesh.Extent;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -13,6 +19,40 @@ import org.junit.jupiter.api.Test;
 class PortalScreenRegionTest {
   private static final int WIDTH = 1920;
   private static final int HEIGHT = 1080;
+
+  @Test
+  void deferredGeometrySurvivesPreparingAnotherSurface() {
+    var surfaces = new PortalSurfaceMesh();
+    var projection = new Matrix4f().perspective(1.1F, 1, .05F, 128);
+    var portal = endpoint(new Vec3(0, 0, -4), Direction.SOUTH);
+    var first = surfaces.mesh(portal, Vec3.ZERO, projection);
+    assertEquals(4, first.size());
+    var expected = new ArrayList<>(first);
+    assertTrue(surfaces.mesh(portal, new Vec3(0, 0, -8), projection).isEmpty());
+    assertEquals(expected, first);
+  }
+
+  @Test
+  void croppedParticleBatchesKeepCrossingQuadsAndDrawOrder() {
+    var surfaces = new PortalSurfaceMesh();
+    var texture = Identifier.withDefaultNamespace("test");
+    var wide = new Batch(texture, false, false, List.of(), new Extent(1, .1F, 0), null);
+    var small = new Batch(texture, false, false, List.of(), new Extent(.1F, .1F, 0), null);
+    var tall = new Batch(texture, false, false, List.of(), new Extent(.1F, 1, 0), null);
+    var batches = List.of(wide, small, tall, wide);
+    var projection = new Matrix4f().perspective((float) Math.PI / 2, 1, .05F, 100);
+    var basis = new Matrix4f();
+    var edge = new Vec3(2.5, 0, -2);
+    assertEquals(List.of(wide, wide),
+        surfaces.visibleParticles(batches, projection, basis, edge, 1));
+    assertEquals(List.of(tall), surfaces.visibleParticles(
+        batches, projection, new Matrix4f().rotateZ((float) Math.PI / 2), edge, 1));
+    assertTrue(surfaces.visibleParticles(batches, projection, basis, edge, .5F).isEmpty());
+    assertEquals(batches, surfaces.visibleParticles(
+        batches, projection, basis, new Vec3(0, 0, -.01), 1));
+    assertTrue(surfaces.visibleParticles(
+        batches, projection, basis, new Vec3(0, 0, 2), 1).isEmpty());
+  }
 
   @Test
   void openingCopyIncludesDisplacedSamplesAndTheirFilteringNeighbours() {
@@ -26,10 +66,11 @@ class PortalScreenRegionTest {
   }
 
   private static void check(PortalEndpoint portal, Matrix4f projection, boolean expectBounded) {
-    var mesh = PortalSurfaceMesh.mesh(portal, Vec3.ZERO, projection);
+    var surfaces = new PortalSurfaceMesh();
+    var mesh = surfaces.mesh(portal, Vec3.ZERO, projection);
     assertTrue(mesh.size() >= 3);
     var raster = PortalScreenRegion.project(mesh, projection, WIDTH, HEIGHT);
-    var basis = PortalSurfaceMesh.basis(portal);
+    var basis = surfaces.basis(portal);
     for (float opening : new float[] {.1F, .36F, .6F, .81F, .95F}) {
       var copied = raster.openingRefraction(mesh, projection, basis, opening, WIDTH, HEIGHT);
       if (expectBounded) assertTrue((long) copied.width() * copied.height() < WIDTH * HEIGHT / 2);

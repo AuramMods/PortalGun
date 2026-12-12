@@ -19,6 +19,7 @@ import org.joml.Quaternionfc;
 import org.jspecify.annotations.Nullable;
 
 final class PortalScenePlanner {
+  private final PortalScreenVisibility visibility = new PortalScreenVisibility();
   private final ResourceKey<Level> dimension;
   private final ToIntFunction<PortalLink> previewRadius;
   private final Vec3 rootOrigin;
@@ -94,7 +95,7 @@ final class PortalScenePlanner {
       if (viewThrough == null) {
         if (parentPosition.distanceToSqr(entrance.center()) > rangeSquared) continue;
       } else if (!PortalViewLimits.containsEntrance(origin, entrance, radius)) continue;
-      var bounds = PortalScreenVisibility.project(entrance, parentPosition, viewProjection, parentBounds, exitPlane);
+      var bounds = visibility.project(entrance, parentPosition, viewProjection, parentBounds, exitPlane);
       if (bounds != null && path.isEmpty() && !primaryVisible.test(entrance)) bounds = null;
       if (!path.isEmpty() && bounds == null) continue;
       var child = new ArrayList<>(path);
