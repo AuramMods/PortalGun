@@ -45,7 +45,6 @@ final class PortalRenderScene implements AutoCloseable {
   private long completenessTick = Long.MIN_VALUE;
   PortalScreenVisibility.Bounds visible;
   PortalSceneViewport viewport;
-  Vec3 plannedPosition;
 
   PortalRenderScene(ClientLevel level) {
     this.level = level;
@@ -123,7 +122,6 @@ final class PortalRenderScene implements AutoCloseable {
   void configure(
       Vec3 position, Quaternionf orientation, Matrix4fc baseProjection, float far, Camera root,
       Matrix4fc viewEffects) {
-    plannedPosition = position;
     var main = MinecraftRenderAccess.mainTarget(Minecraft.getInstance());
     var entrance = link().entrance().endpoint();
     var entity = root.entity();

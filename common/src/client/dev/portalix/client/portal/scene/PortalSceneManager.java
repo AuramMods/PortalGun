@@ -28,7 +28,6 @@ import dev.portalix.portal.PortalLinkId;
 import dev.portalix.portal.PortalRoutes;
 import dev.portalix.portal.PortalTopology;
 import dev.portalix.portal.PortalViewLimits;
-import dev.portalix.portal.geometry.PortalAperture;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -64,6 +63,7 @@ public final class PortalSceneManager {
   private static final int IDLE_VIEW_CAPACITY = 4;
   private static final ArrayDeque<PortalRenderScene> PREPARED_SCENES = new ArrayDeque<>();
   private static final Map<List<PortalLink>, PortalRenderScene> SCENES = new HashMap<>();
+  private static final PortalParticleViews PARTICLE_VIEWS = new PortalParticleViews();
   private static final PortalSurfaceTransitions SURFACE_TRANSITIONS = new PortalSurfaceTransitions();
   private static final List<PortalRenderScene> RENDER_ORDER = new ArrayList<>();
   private static final List<PortalRenderScene> IDLE_SCENES = new ArrayList<>();
@@ -344,12 +344,7 @@ public final class PortalSceneManager {
   }
 
   public static double particleDistance(double distance, double x, double y, double z) {
-    for (PortalRenderScene scene : SCENES.values()) {
-      if (PortalAperture.signedDistance(scene.link().exit().endpoint(), x, y, z)
-          >= -PortalAperture.PLANE_EPSILON)
-        distance = Math.min(distance, scene.plannedPosition.distanceToSqr(x, y, z));
-    }
-    return distance;
+    return PARTICLE_VIEWS.distanceSquared(distance, x, y, z);
   }
 
   public static boolean hasRenderedView(PortalLink link) {
@@ -464,6 +459,7 @@ public final class PortalSceneManager {
     plannedViews = links.isEmpty() ? List.of()
         : planScenes(root.pos, root.orientation, root.projectionMatrix, root.viewRotationMatrix, main, entrance -> true);
     if (plannedViews.isEmpty()) {
+      PARTICLE_VIEWS.clear();
       if (!SCENES.isEmpty()) {
         IDLE_SCENES.addAll(SCENES.values());
         SCENES.clear();
@@ -491,7 +487,6 @@ public final class PortalSceneManager {
       if (scene == null) continue;
       scene.visible = plan.bounds();
       scene.renderedThisFrame = false;
-      scene.plannedPosition = plan.position();
       if (plan.bounds() == null || scene.lastRenderedFrame != PortalFrameTerrainBudget.frame() - 1)
         scene.configure(
             plan.position(), plan.orientation(), root.projectionMatrix, root.depthFar, camera, null);
@@ -554,6 +549,7 @@ public final class PortalSceneManager {
       }
     } else destination = null;
     SCENES.clear();
+    PARTICLE_VIEWS.clear();
     IDLE_SCENES.clear();
     for (var scene : scenes) {
       if (scene != destination) {
@@ -602,6 +598,7 @@ public final class PortalSceneManager {
     requestViews();
     // Iris initializes shared block materials on the primary world's first render after a pack change.
     if (!IrisPortalScene.renderingReady()) {
+      PARTICLE_VIEWS.clear();
       plannedViews = List.of();
       PortalFrameTerrainBudget.planViews(0, List.of());
       terrainWorkCameras = NO_TERRAIN_WORK_CAMERAS;
@@ -668,10 +665,14 @@ public final class PortalSceneManager {
       }
     }
     RENDER_ORDER.clear();
+    var particleViews = new ArrayList<PortalParticleViews.View>(SCENES.size());
     for (var plan : plannedViews) {
       var scene = SCENES.get(plan.path());
-      if (scene != null) RENDER_ORDER.add(scene);
+      if (scene == null) continue;
+      RENDER_ORDER.add(scene);
+      particleViews.add(new PortalParticleViews.View(plan.link().exit().endpoint(), plan.position()));
     }
+    PARTICLE_VIEWS.publish(particleViews);
     trimIdleScenes(liveLinks);
     updateTerrainWorkCameras();
     plannedViews = List.of();
@@ -789,6 +790,7 @@ public final class PortalSceneManager {
 
   public static void clear() {
     RenderSystem.assertOnRenderThread();
+    PARTICLE_VIEWS.clear();
     level = null;
     sentViews = null;
     PortalTerrainBackend.invalidatePrimaryDemand();
