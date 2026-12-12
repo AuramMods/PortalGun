@@ -107,8 +107,15 @@ public final class BlockPortalPlacement {
             cell -> clearanceState(owner, level, world, cell, face) != null));
   }
 
+  private static boolean withinPortalBounds(ServerLevel level, BlockPos pos) {
+    if (level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)) return false;
+    // The Nether allows building above its bedrock ceiling.
+    var dimension = level.dimensionType();
+    return !dimension.hasCeiling() || pos.getY() < level.getMinY() + dimension.logicalHeight();
+  }
+
   private static boolean support(ServerLevel level, LoadedBlockRaycast world, BlockPos pos, Direction face) {
-    if (!level.getWorldBorder().isWithinBounds(pos)) return false;
+    if (!withinPortalBounds(level, pos)) return false;
     var state = world.residentState(pos);
     return state != null && supportsPortal(state, world, pos, face);
   }
@@ -164,7 +171,7 @@ public final class BlockPortalPlacement {
   private static @Nullable BlockState clearanceState(
       ServerPlayer owner, ServerLevel level, LoadedBlockRaycast world, BlockPos pos, Direction face) {
     BlockPos front = pos.relative(face);
-    if (!canInstallInLevel(owner, level) || !level.getWorldBorder().isWithinBounds(front)) return null;
+    if (!canInstallInLevel(owner, level) || !withinPortalBounds(level, front)) return null;
     if (!owner.mayInteract(level, pos) || !level.mayInteract(owner, pos)
         || !owner.mayInteract(level, front) || !level.mayInteract(owner, front)) return null;
     // Inspect both cells after permission hooks, which may change the world.
@@ -181,11 +188,10 @@ public final class BlockPortalPlacement {
     ServerLevel level = server.getLevel(endpoint.dimension());
     if (level == null) return false;
     var world = new LoadedBlockRaycast(level);
-    var border = level.getWorldBorder();
     var face = footprint.face();
     for (BlockPos pos : footprint.blocks()) {
       BlockPos front = pos.relative(face);
-      if (!border.isWithinBounds(pos) || !border.isWithinBounds(front)) return false;
+      if (!withinPortalBounds(level, pos) || !withinPortalBounds(level, front)) return false;
       var support = world.chunkAt(pos);
       if (support != null && !supportsPortal(support.getBlockState(pos), world, pos, face))
         return false;
@@ -279,7 +285,7 @@ public final class BlockPortalPlacement {
     var face = footprint.face();
     for (var pos : footprint.blocks()) {
       var front = pos.relative(face);
-      if (!level.getWorldBorder().isWithinBounds(front) || !support(level, world, pos, face)) return false;
+      if (!withinPortalBounds(level, front) || !support(level, world, pos, face)) return false;
       var state = world.residentState(front);
       if (state == null || !canRemain(state, world, front, face)) return false;
     }

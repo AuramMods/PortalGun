@@ -13,6 +13,7 @@ import dev.portalix.portal.PortalTopology;
 import dev.portalix.portal.placement.BlockPortalPlacement;
 import dev.portalix.portal.placement.PortalSurface;
 import dev.portalix.server.portal.GunPortalRegistry;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -24,10 +25,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -47,6 +50,7 @@ final class PlacementRegression {
 
   static void run(RegressionWorld world) {
     var server = world.level.getServer();
+    heightLimits(world);
     var wool = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("white_wool"));
     var grate = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("copper_grate"));
     for (Direction face : Direction.values()) {
@@ -169,6 +173,55 @@ final class PlacementRegression {
     removeSupportAfterBreak(world);
     doublePlantLoot(world);
     registryLifecycle(world);
+  }
+
+  private static void heightLimits(RegressionWorld world) {
+    int bottom = world.level.getMinY();
+    checkHeight(world.player, Direction.DOWN, bottom, Blocks.BEDROCK, false);
+    checkHeight(world.player, Direction.UP, bottom + 1, Blocks.BEDROCK, true);
+    checkHeight(world.player, Direction.UP, world.level.getMaxY() + 1, Blocks.STONE, false);
+    checkHeight(world.player, Direction.UP, 128, Blocks.STONE, true);
+
+    var nether = world.level.getServer().getLevel(Level.NETHER);
+    check(nether != null, "Placement fixture has no Nether");
+    try (var participant = new RegressionGameTest.Participant(nether, "PortalixHeight")) {
+      nether.getChunk(9, 9);
+      var player = participant.player;
+      checkHeight(player, Direction.DOWN, 0, Blocks.BEDROCK, false);
+      checkHeight(player, Direction.UP, 1, Blocks.BEDROCK, true);
+      checkHeight(player, Direction.DOWN, 127, Blocks.BEDROCK, true);
+      checkHeight(player, Direction.UP, 128, Blocks.BEDROCK, false);
+      checkHeight(player, Direction.DOWN, 128, Blocks.STONE, false);
+      checkHeight(player, Direction.EAST, 128, Blocks.STONE, false);
+      checkHeight(player, Direction.UP, 140, Blocks.STONE, false);
+    }
+  }
+
+  private static void checkHeight(ServerPlayer player, Direction face, int y, Block support, boolean allowed) {
+    var level = player.level();
+    var normal = PortalSurface.vector(face);
+    var up = PortalSurface.up(face, 0);
+    var center = new Vec3(152, y, 152).add(up.cross(normal).scale(.5));
+    var endpoint = new PortalEndpoint(level.dimension(), center, normal, up, 1, 2);
+    var original = new LinkedHashMap<BlockPos, BlockState>();
+    var context = level.dimension() + " at " + center + " facing " + face;
+    try {
+      for (var pos : PortalSurface.placementFootprint(endpoint).blocks()) {
+        var front = pos.relative(face);
+        original.put(pos, level.getBlockState(pos));
+        level.setBlock(pos, support.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        if (!level.isOutsideBuildHeight(front)) {
+          original.put(front, level.getBlockState(front));
+          level.setBlock(front, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+      }
+      var hit = new BlockHitResult(center, face, BlockPos.containing(center.subtract(normal.scale(.5))), false);
+      check(BlockPortalPlacement.find(player, hit, 0, List.of()).isPresent() == allowed, "Solver: " + context);
+      check(prepare(player, endpoint) == allowed, "Installation: " + context);
+      check(isValid(level.getServer(), endpoint) == allowed, "Validation: " + context);
+    } finally {
+      original.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+    }
   }
 
   private static void changeBlockDuringLoot(RegressionWorld world) {
