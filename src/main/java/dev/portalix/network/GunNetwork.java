@@ -15,13 +15,13 @@ public final class GunNetwork {
   }
 
   static final SimpleChannel CHANNEL =
-      NetworkRegistry.newSimpleChannel(PortalixMod.id("gun"), () -> "1", "1"::equals, "1"::equals);
+      NetworkRegistry.newSimpleChannel(PortalixMod.id("gun"), () -> "2", "2"::equals, "2"::equals);
 
   public static void register() {
     CHANNEL
-        .messageBuilder(InteractionRoutes.class, 1, NetworkDirection.PLAY_TO_CLIENT)
-        .encoder(InteractionRoutes::encode)
-        .decoder(InteractionRoutes::decode)
+        .messageBuilder(PortalEndpoints.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+        .encoder(PortalEndpoints::encode)
+        .decoder(PortalEndpoints::decode)
         .consumerMainThread(
             (msg, ctx) -> {
               msg.receive();

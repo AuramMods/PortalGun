@@ -1,7 +1,7 @@
 package dev.portalix.qa;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.portalix.network.InteractionRoutes;
+import dev.portalix.network.PortalEndpoints;
 import java.io.IOException;
 import java.nio.file.Files;
 import net.minecraft.client.KeyMapping;
@@ -51,7 +51,7 @@ public final class PortalixQa {
               + " "
               + p.position()
               + " routes="
-              + InteractionRoutes.client().size()
+              + PortalEndpoints.clientRoutes().size()
               + " item="
               + p.getMainHandItem()
               + " mask="

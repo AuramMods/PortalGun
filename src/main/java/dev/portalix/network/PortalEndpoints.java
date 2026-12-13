@@ -12,23 +12,31 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Small interaction volumes for picking. Optics supplies all scene data separately. */
-public record InteractionRoutes(List<GunPortals.Route> routes) {
+/** Nearby gun endpoints, including unlinked marks. Only linked endpoints supply picking routes. */
+public record PortalEndpoints(List<GunPortals.Mark> marks) {
   private record Sent(
       ChunkPos chunk,
       ResourceKey<Level> level,
-      List<GunPortals.Route> revision,
-      List<GunPortals.Route> visible) {}
+      int viewDistance,
+      List<GunPortals.Mark> revision,
+      List<GunPortals.Mark> visible) {}
 
   private static final Map<UUID, Sent> sent = new HashMap<>();
   private static List<GunPortals.Route> client = List.of();
 
-  public static List<GunPortals.Route> client() {
+  private static List<GunPortals.Mark> clientMarks = List.of();
+
+  public static List<GunPortals.Mark> clientMarks() {
+    return clientMarks;
+  }
+
+  public static List<GunPortals.Route> clientRoutes() {
     return client;
   }
 
   public static void clearClient() {
     client = List.of();
+    clientMarks = List.of();
   }
 
   public static void forget(UUID player) {
@@ -39,47 +47,55 @@ public record InteractionRoutes(List<GunPortals.Route> routes) {
     sent.clear();
   }
 
-  public static void sync(ServerPlayer player, List<GunPortals.Route> routes) {
+  public static void sync(ServerPlayer player, List<GunPortals.Mark> marks) {
     var old = sent.get(player.getUUID());
     var chunk = player.chunkPosition();
+    int distance = player.server.getPlayerList().getViewDistance();
     if (old != null
         && old.chunk.equals(chunk)
         && old.level == player.level().dimension()
-        && old.revision == routes) return;
+        && old.viewDistance == distance
+        && old.revision == marks) return;
     var near =
-        routes.stream()
+        marks.stream()
             .filter(
                 r ->
-                    r.from().dimension() == player.level().dimension()
-                        && (nearChunk(chunk, r.from().center())
-                            || nearChunk(chunk, r.to().center())))
+                    r.face().dimension() == player.level().dimension()
+                        && (nearChunk(chunk, r.face().center(), distance)
+                            || (r.exit() != null && nearChunk(chunk, r.exit().center(), 3))))
             .toList();
     if (old == null || !old.visible.equals(near))
       GunNetwork.CHANNEL.send(
-          PacketDistributor.PLAYER.with(() -> player), new InteractionRoutes(near));
-    sent.put(player.getUUID(), new Sent(chunk, player.level().dimension(), routes, near));
+          PacketDistributor.PLAYER.with(() -> player), new PortalEndpoints(near));
+    sent.put(player.getUUID(), new Sent(chunk, player.level().dimension(), distance, marks, near));
   }
 
-  private static boolean nearChunk(ChunkPos chunk, Vec3 p) {
-    return Math.abs(p.x - chunk.getMiddleBlockX()) < 48
-        && Math.abs(p.z - chunk.getMiddleBlockZ()) < 48;
+  private static boolean nearChunk(ChunkPos chunk, Vec3 p, int radius) {
+    return Math.abs(p.x - chunk.getMiddleBlockX()) <= radius * 16 + 8
+        && Math.abs(p.z - chunk.getMiddleBlockZ()) <= radius * 16 + 8;
   }
 
   void encode(FriendlyByteBuf b) {
     b.writeCollection(
-        routes,
+        marks,
         (buf, r) -> {
-          write(buf, r.from());
-          write(buf, r.to());
+          write(buf, r.face());
+          buf.writeInt(r.color());
+          buf.writeNullable(r.exit(), PortalEndpoints::write);
         });
   }
 
-  static InteractionRoutes decode(FriendlyByteBuf b) {
-    return new InteractionRoutes(b.readList(buf -> new GunPortals.Route(read(buf), read(buf))));
+  static PortalEndpoints decode(FriendlyByteBuf b) {
+    return new PortalEndpoints(
+        b.readList(
+            buf ->
+                new GunPortals.Mark(
+                    read(buf), buf.readInt(), buf.readNullable(PortalEndpoints::read))));
   }
 
   void receive() {
-    client = List.copyOf(routes);
+    clientMarks = List.copyOf(marks);
+    client = GunPortals.routesFor(clientMarks);
   }
 
   private static void write(FriendlyByteBuf b, PortalEndpoint e) {

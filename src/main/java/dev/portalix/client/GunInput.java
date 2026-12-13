@@ -95,7 +95,7 @@ public final class GunInput {
 
   @SubscribeEvent
   public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
-    dev.portalix.network.InteractionRoutes.clearClient();
+    dev.portalix.network.PortalEndpoints.clearClient();
   }
 
   @SubscribeEvent

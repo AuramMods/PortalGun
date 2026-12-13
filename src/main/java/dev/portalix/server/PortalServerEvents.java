@@ -6,7 +6,7 @@ import dev.portalix.gun.GunFireTiming;
 import dev.portalix.gun.GunMuzzle;
 import dev.portalix.item.*;
 import dev.portalix.network.GunNetwork.Action;
-import dev.portalix.network.InteractionRoutes;
+import dev.portalix.network.PortalEndpoints;
 import dev.portalix.portal.placement.BlockPortalPlacement;
 import dev.portalix.portal.placement.PortalSurface;
 import java.util.*;
@@ -66,7 +66,7 @@ public final class PortalServerEvents {
     shots.clear();
     cooldowns.clear();
     grabCooldowns.clear();
-    InteractionRoutes.stop();
+    PortalEndpoints.stop();
     Carry.clear();
     GunTraversal.clear();
   }
@@ -76,7 +76,7 @@ public final class PortalServerEvents {
     cooldowns.remove(e.getEntity().getUUID());
     grabCooldowns.remove(e.getEntity().getUUID());
     shots.removeIf(s -> s.player.equals(e.getEntity().getUUID()));
-    InteractionRoutes.forget(e.getEntity().getUUID());
+    PortalEndpoints.forget(e.getEntity().getUUID());
     GunTraversal.forget(e.getEntity().getUUID());
     Carry.drop(e.getEntity().getUUID());
   }
@@ -266,7 +266,7 @@ public final class PortalServerEvents {
     portals.tick(server);
     GunTraversal.tick(server, portals.routes());
     Carry.tick(server);
-    for (var p : server.getPlayerList().getPlayers()) InteractionRoutes.sync(p, portals.routes());
+    for (var p : server.getPlayerList().getPlayers()) PortalEndpoints.sync(p, portals.marks());
   }
 
   static DustParticleOptions dust(int rgb) {

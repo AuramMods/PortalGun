@@ -1,6 +1,6 @@
 package dev.portalix.mixin;
 
-import dev.portalix.network.InteractionRoutes;
+import dev.portalix.network.PortalEndpoints;
 import dev.portalix.server.PortalRay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -20,7 +20,7 @@ abstract class PortalPicking {
   private void portalix$pick(float partial, CallbackInfo ci) {
     var mc = Minecraft.getInstance();
     var player = mc.player;
-    var routes = InteractionRoutes.client();
+    var routes = PortalEndpoints.clientRoutes();
     if (player == null || mc.getCameraEntity() != player || routes.isEmpty()) return;
     var eye = player.getEyePosition(partial);
     var look = player.getViewVector(partial);

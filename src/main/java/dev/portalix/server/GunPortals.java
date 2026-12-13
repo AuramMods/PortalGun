@@ -16,6 +16,16 @@ import net.minecraft.world.phys.Vec3;
 
 /** The gun owns placement and item identity. Optics owns and synchronizes the two linked views. */
 public final class GunPortals extends SavedData {
+  // Stretch the unit circle to both axes of the one-by-two surface. The default
+  // contain fit would leave less than half of either Optics traversal cell covered.
+  private static final PortalShape APERTURE = PortalShape.circle().fit(PortalShape.Fit.STRETCH);
+  private static final PortalEdge EDGE = PortalEdge.wispy(.13f, .85f);
+  private static final PortalOutline.Texture LEGACY_MASK =
+      new PortalOutline.Texture(dev.portalix.PortalixMod.id("gun"));
+
+  public record Mark(
+      PortalEndpoint face, int color, @javax.annotation.Nullable PortalEndpoint exit) {}
+
   private record End(PortalEndpoint face, int color, PortalSurface.Footprint support) {
     End(PortalEndpoint face, int color) {
       this(face, color, PortalSurface.placementFootprint(face));
@@ -50,6 +60,11 @@ public final class GunPortals extends SavedData {
   private final Map<UUID, Pair> guns = new HashMap<>();
   private boolean editing;
   private List<Route> routes = List.of();
+  private List<Mark> marks = List.of();
+
+  public List<Mark> marks() {
+    return marks;
+  }
 
   public record Route(PortalEndpoint from, PortalEndpoint to) {
     public Vec3 vector(Vec3 v) {
@@ -114,14 +129,8 @@ public final class GunPortals extends SavedData {
       } else if (sameWorld) {
         var a = OpticsOpening.of(blue.face, false);
         var b = OpticsOpening.of(orange.face, true);
-        var pair = api.link(a.opening(), b.opening(), PortalShape.FULL, PortalEdge.WISPY);
+        var pair = api.link(a.opening(), b.opening(), APERTURE, EDGE);
         try {
-          // Optics 0.1.15 requires a fully open coarse cell. Its outline mask preserves the 1x2
-          // oval.
-          var style = api.renderStyle(pair.first().id()).style();
-          var mask = new PortalOutline.Texture(dev.portalix.PortalixMod.id("gun"));
-          api.setPairRenderStyle(
-              pair.first().id(), style.withOutline(style.outline().withMask(mask)));
           api.place(pair.first().id(), a.placement());
           api.place(pair.second().id(), b.placement());
           id = pair.first().id();
@@ -179,25 +188,40 @@ public final class GunPortals extends SavedData {
 
   void reconcile(MinecraftServer server) {
     var api = OpticsPortalsApi.portals(server);
-    if (guns.values().removeIf(p -> p.opticsId != null && api.find(p.opticsId).isEmpty()))
-      changed();
+    boolean removed = false;
+    // Upgrade the saved 1.3.2 gun styles in place. The old bitmap clipped the
+    // ellipse before Optics could apply its procedural edge to it.
+    for (var it = guns.values().iterator(); it.hasNext(); ) {
+      var gun = it.next();
+      if (gun.opticsId == null) continue;
+      var pair = api.find(gun.opticsId).orElse(null);
+      if (pair == null) {
+        it.remove();
+        removed = true;
+        continue;
+      }
+      var a = api.renderStyle(pair.first().id()).style();
+      var b = api.renderStyle(pair.second().id()).style();
+      if (!a.outline().mask().equals(LEGACY_MASK) && !b.outline().mask().equals(LEGACY_MASK))
+        continue;
+      if (pair.shape().isFull()) api.setShape(gun.opticsId, APERTURE);
+      if (pair.edge().equals(PortalEdge.WISPY)) api.setEdge(gun.opticsId, EDGE);
+      for (var end : List.of(pair.first(), pair.second())) {
+        var style = api.renderStyle(end.id()).style();
+        if (style.outline().mask().equals(LEGACY_MASK))
+          api.setRenderStyle(
+              end.id(), style.withOutline(style.outline().withMask(PortalOutline.Full.INSTANCE)));
+      }
+    }
+    if (removed) changed();
   }
 
   void tick(MinecraftServer server) {
+    if (server.getTickCount() % 5 != 0) return;
     for (var entry : List.copyOf(guns.entrySet())) {
-      var key = entry.getKey();
       var pair = entry.getValue();
-      if (server.getTickCount() % 5 == 0) {
-        boolean badBlue = invalid(server, pair.blue), badOrange = invalid(server, pair.orange);
-        if (badBlue || badOrange) {
-          invalidate(server, key, badBlue, badOrange);
-          continue;
-        }
-      }
-      if (server.getTickCount() % 4 == 0) {
-        marker(server, pair.blue, pair.opticsId == null);
-        marker(server, pair.orange, pair.opticsId == null);
-      }
+      boolean badBlue = invalid(server, pair.blue), badOrange = invalid(server, pair.orange);
+      if (badBlue || badOrange) invalidate(server, entry.getKey(), badBlue, badOrange);
     }
   }
 
@@ -205,39 +229,27 @@ public final class GunPortals extends SavedData {
     return end != null && !BlockPortalPlacement.isValid(server, end.face, end.support);
   }
 
-  private static void marker(MinecraftServer server, End end, boolean unpaired) {
-    if (end == null) return;
-    var face = end.face;
-    var level = server.getLevel(face.dimension());
-    if (level == null || !level.hasChunkAt(net.minecraft.core.BlockPos.containing(face.center())))
-      return;
-    // Only gun-color feedback. The destination image is drawn entirely by Optics.
-    var dust = PortalServerEvents.dust(end.color);
-    int points = unpaired ? 12 : 2;
-    for (int i = 0; i < points; i++) {
-      double t = (level.getGameTime() % 64) * Math.PI / 32 + i * 2 * Math.PI / points;
-      Vec3 p =
-          face.center()
-              .add(face.normal().scale(.025))
-              .add(face.right().scale(.5 * Math.cos(t)))
-              .add(face.up().scale(Math.sin(t)));
-      level.sendParticles(dust, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-    }
-  }
-
   private void changed() {
-    rebuildRoutes();
+    rebuildEndpoints();
     setDirty();
   }
 
-  private void rebuildRoutes() {
-    var result = new ArrayList<Route>();
-    for (var p : guns.values())
-      if (p.opticsId != null) {
-        result.add(new Route(p.blue.face, p.orange.face));
-        result.add(new Route(p.orange.face, p.blue.face));
-      }
-    routes = List.copyOf(result);
+  private void rebuildEndpoints() {
+    var endpoints = new ArrayList<Mark>();
+    for (var p : guns.values()) {
+      if (p.blue != null)
+        endpoints.add(
+            new Mark(p.blue.face, p.blue.color, p.opticsId == null ? null : p.orange.face));
+      if (p.orange != null)
+        endpoints.add(
+            new Mark(p.orange.face, p.orange.color, p.opticsId == null ? null : p.blue.face));
+    }
+    marks = List.copyOf(endpoints);
+    routes = routesFor(marks);
+  }
+
+  public static List<Route> routesFor(List<Mark> marks) {
+    return marks.stream().filter(m -> m.exit != null).map(m -> new Route(m.face, m.exit)).toList();
   }
 
   public int mask(UUID gun) {
@@ -272,7 +284,7 @@ public final class GunPortals extends SavedData {
               t.contains("orange") ? End.read(t.getCompound("orange")) : null,
               t.hasUUID("optics") ? t.getUUID("optics") : null));
     }
-    data.rebuildRoutes();
+    data.rebuildEndpoints();
     return data;
   }
 

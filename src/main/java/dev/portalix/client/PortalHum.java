@@ -3,7 +3,7 @@ package dev.portalix.client;
 import dev.portalix.GunClientConfig;
 import dev.portalix.api.PortalEndpoint;
 import dev.portalix.item.ModItems;
-import dev.portalix.network.InteractionRoutes;
+import dev.portalix.network.PortalEndpoints;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -37,7 +37,7 @@ final class PortalHum extends AbstractTickableSoundInstance {
     if (mc.player == null || mc.player.tickCount % 10 != 0) return;
     var sounds = mc.getSoundManager();
     playing.values().removeIf(sound -> !sounds.isActive(sound));
-    for (var route : InteractionRoutes.client()) {
+    for (var route : PortalEndpoints.clientRoutes()) {
       var face = route.from();
       if (audible(mc, face) && !playing.containsKey(face)) {
         var sound = new PortalHum(face);
@@ -50,6 +50,6 @@ final class PortalHum extends AbstractTickableSoundInstance {
   @Override
   public void tick() {
     if (!audible(Minecraft.getInstance(), source)
-        || InteractionRoutes.client().stream().noneMatch(r -> source.equals(r.from()))) stop();
+        || PortalEndpoints.clientRoutes().stream().noneMatch(r -> source.equals(r.from()))) stop();
   }
 }

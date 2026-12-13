@@ -1,6 +1,6 @@
 package dev.portalix.server;
 
-import dev.portalix.network.InteractionRoutes;
+import dev.portalix.network.PortalEndpoints;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +17,7 @@ public interface GunPortalReach extends IForgePlayer {
     var routes =
         player instanceof ServerPlayer sp
             ? GunPortals.get(sp.server).routes()
-            : InteractionRoutes.client();
+            : PortalEndpoints.clientRoutes();
     var eye = player.getEyePosition();
     if (!PortalRay.near(routes, player, eye, reach)) return null;
     var ray =
