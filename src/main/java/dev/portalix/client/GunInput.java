@@ -137,7 +137,9 @@ public final class GunInput {
     var pose = gui.pose();
     pose.pushPose();
     pose.translate(gui.guiWidth() / 2, gui.guiHeight() / 2, 0);
-    pose.scale(1 / 3.0F, 1 / 3.0F, 1);
+    // At GUI scale 1, keep the thin outlines within the texture's 2x2 filtering footprint.
+    float scale = Math.max(1 / 3.0F, 0.5F / (float) mc.getWindow().getGuiScale());
+    pose.scale(scale, scale, 1);
     RenderSystem.enableBlend();
     RenderSystem.defaultBlendFunc();
     // Sprites 0/1 are the primary/secondary outlines; 2/3 are their filled counterparts.
