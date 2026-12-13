@@ -1,5 +1,6 @@
 package dev.portalix.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.portalix.PortalixMod;
 import dev.portalix.client.gun.model.GunItemRenderer;
 import dev.portalix.item.PortalixVariant;
@@ -7,6 +8,7 @@ import dev.portalix.network.GunNetwork;
 import dev.portalix.network.GunNetwork.Action;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -129,21 +131,24 @@ public final class GunInput {
     var stack = mc.player.getMainHandItem();
     if (!PortalixMod.isPortalix(stack)) return;
     int mask = stack.hasTag() ? stack.getTag().getInt("portal_mask") : 0;
-    var texture =
-        PortalixMod.id(
-            "textures/gui/" + PortalixVariant.of(stack).palette() + "/reticle_" + mask + ".png");
+    String palette = PortalixVariant.of(stack).palette();
     e.setCanceled(true);
     var gui = e.getGuiGraphics();
-    int size = 32;
-    gui.blit(
-        texture,
-        (gui.guiWidth() - size) / 2,
-        (gui.guiHeight() - size) / 2,
-        0,
-        0,
-        size,
-        size,
-        size,
-        size);
+    var pose = gui.pose();
+    pose.pushPose();
+    pose.translate(gui.guiWidth() / 2, gui.guiHeight() / 2, 0);
+    pose.scale(1 / 3.0F, 1 / 3.0F, 1);
+    RenderSystem.enableBlend();
+    RenderSystem.defaultBlendFunc();
+    // Sprites 0/1 are the primary/secondary outlines; 2/3 are their filled counterparts.
+    drawArc(gui, palette, (mask & 1) == 0 ? 0 : 2, -30, -42);
+    drawArc(gui, palette, (mask & 2) == 0 ? 1 : 3, -18, -22);
+    RenderSystem.disableBlend();
+    pose.popPose();
+  }
+
+  private static void drawArc(GuiGraphics gui, String palette, int sprite, int x, int y) {
+    var texture = PortalixMod.id("textures/gui/" + palette + "/reticle_" + sprite + ".png");
+    gui.blit(texture, x, y, 0, 0, 48, 64, 48, 64);
   }
 }
