@@ -1,7 +1,0 @@
-{
-  "pack": {
-    "description": "Portalix external mineshaft loot regression",
-    "min_format": 94,
-    "max_format": 121
-  }
-}

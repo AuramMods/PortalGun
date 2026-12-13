@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:doors",
+    "#minecraft:trapdoors",
+    "#minecraft:shulker_boxes",
+    "#minecraft:leaves",
+    "#minecraft:wool_carpets",
+    "minecraft:moss_carpet",
+    "minecraft:snow",
+    "minecraft:repeater",
+    "minecraft:comparator",
+    "minecraft:piston",
+    "minecraft:sticky_piston",
+    "minecraft:piston_head",
+    "minecraft:moving_piston"
+  ]
+}

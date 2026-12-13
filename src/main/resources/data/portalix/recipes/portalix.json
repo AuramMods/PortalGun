@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " C ",
+    "KHS",
+    " B "
+  ],
+  "key": {
+    "C": {
+      "item": "portalix:cooling_unit"
+    },
+    "K": {
+      "item": "portalix:portal_core"
+    },
+    "H": {
+      "item": "portalix:miniature_black_hole"
+    },
+    "S": {
+      "item": "portalix:portal_gun_shell"
+    },
+    "B": {
+      "item": "portalix:control_board"
+    }
+  },
+  "result": {
+    "count": 1,
+    "item": "portalix:portal_gun"
+  }
+}

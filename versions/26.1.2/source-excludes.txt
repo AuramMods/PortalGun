@@ -1,5 +1,0 @@
-# The shared legacy terrain mixin replaces both loader integration points.
-fabric/client/dev/portalix/client/mixin/terrain/vanilla/TerrainPortalAsyncBuildMixin.java
-neoforge/client/dev/portalix/client/mixin/terrain/vanilla/TerrainPortalAsyncBuildMixin.java
-# This renderer stages terrain directly.
-common/client/dev/portalix/client/render/TransientStagingAccess.java

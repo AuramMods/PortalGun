@@ -1,262 +1,68 @@
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-
 plugins {
-    id 'base'
-    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
-    id 'net.neoforged.moddev' version "${moddev_version}" apply false
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
-def minecraftVersion = minecraft_version
-def versionDirectory = minecraftSourcesDir
+group = 'dev.portalix'
+base.archivesName = 'Portalix'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-def versionProperties = new Properties()
-new File(versionDirectory, 'gradle.properties').withReader('UTF-8') { versionProperties.load(it) }
-['java_version', 'neoforge_loader_major'].each { name ->
-    if (!versionProperties.containsKey(name)) {
-        versionProperties.setProperty(name, providers.gradleProperty("default_${name}").get())
-    }
-}
-versionProperties.each { name, value -> ext.set(name, providers.gradleProperty(name).getOrElse(value)) }
-
-ext.remappedMinecraft = versionProperties.getProperty('minecraft_remap', 'false').toBoolean()
-ext.fabricLoomPlugin = remappedMinecraft ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
-ext.minecraftSourceFile = { String path -> new File(versionDirectory, path) }
-
-def excludesFile = minecraftSourceFile('source-excludes.txt')
-def excludedSources = excludesFile.isFile()
-    ? excludesFile.readLines('UTF-8').collect { it.trim() }.findAll { it && !it.startsWith('#') }.toSet()
-    : [] as Set
-def addVersionedDirectory = { SourceDirectorySet sources, File shared, String path ->
-    def versioned = minecraftSourceFile(path)
-    def sharedPath = shared.toPath()
-    sources.srcDirs(versioned, shared)
-    sources.exclude { entry ->
-        !entry.directory && entry.file.toPath().startsWith(sharedPath) &&
-            (excludedSources.contains(path + '/' + entry.path) ||
-                new File(versioned, entry.path).isFile())
-    }
-}
-
-ext.addMinecraftSources = { SourceSet sourceSet, String path ->
-    def sharedDirectory = file(path)
-    def versionedPath = path.replace('/src/', '/')
-    addVersionedDirectory(sourceSet.java, sharedDirectory, versionedPath)
-    addVersionedDirectory(sourceSet.resources, new File(sharedDirectory, 'resources'), versionedPath + '/resources')
-}
-
-def json = new groovy.json.JsonSlurper()
-def compatMixinTemplate = json.parse(minecraftSourceFile('compat-mixins.json')).collectEntries { group, names ->
-    [(group): names.collect { ',\n    ' + groovy.json.JsonOutput.toJson(it) }.join()]
-}
-def clientMixinBase = json.parse(file('common/client-mixins.json'))
-def clientMixinAdditions = json.parse(minecraftSourceFile('client-mixins.json'))
-def unknownClientAnchors = clientMixinAdditions.keySet() - clientMixinBase
-if (unknownClientAnchors) throw new GradleException("Unknown client mixin anchors for Minecraft ${minecraftVersion}: ${unknownClientAnchors}")
-def clientMixins = clientMixinBase.collectMany { name -> [name] + (clientMixinAdditions[name] ?: []) }
-if (clientMixins.size() != clientMixins.toSet().size()) {
-    throw new GradleException("Duplicate client mixin for Minecraft ${minecraftVersion}.")
-}
-def clientMixinTemplate = [clientMixins: groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(clientMixins))]
-
-layout.buildDirectory = layout.projectDirectory.dir("tests/build/${minecraftVersion}")
-
-subprojects {
-    apply plugin: 'java-library'
-    ext.releaseArchiveTask = remappedMinecraft && project.name == 'fabric' ? 'remapJar' : 'jar'
-    group = rootProject.group
-    version = rootProject.version
-    layout.buildDirectory = layout.projectDirectory.dir("build/${minecraftVersion}")
-    sourceSets.configureEach { sourceSet ->
-        def versionedPath = "${project.name}/${sourceSet.name}"
-        def shared = file("src/${sourceSet.name}")
-        sourceSet.java.setSrcDirs([])
-        addVersionedDirectory(sourceSet.java, shared, versionedPath)
-        sourceSet.java.exclude('resources/**')
-        sourceSet.resources.setSrcDirs([])
-        addVersionedDirectory(sourceSet.resources, new File(shared, 'resources'), versionedPath + '/resources')
-    }
-    repositories {
-        mavenCentral()
-        maven { url = 'https://api.modrinth.com/maven' }
-        maven { url = 'https://maven.fabricmc.net/' }
-    }
-    java {
-        toolchain.languageVersion = JavaLanguageVersion.of(rootProject.java_version as int)
-    }
-    tasks.withType(JavaCompile).configureEach {
-        options.release = rootProject.java_version as int
-        options.encoding = 'UTF-8'
-    }
-    tasks.withType(ProcessResources).configureEach {
-        def metadata = [
-            version: project.version,
-            minecraft_version: rootProject.minecraft_version,
-            java_version: rootProject.java_version,
-            loader_version: rootProject.loader_version,
-            fabric_api_version: rootProject.fabric_api_version.split('\\+')[0],
-            neoforge_version: rootProject.neoforge_version,
-            neoforge_loader_major: rootProject.neoforge_loader_major,
-            sodium_min_version: rootProject.sodium_min_version,
-            iris_min_version: rootProject.iris_min_version,
-            render_dependency_reason: 'Portalix integrates with the rendering API in this version range.'
-        ]
-        inputs.properties(metadata)
-        inputs.properties(compatMixinTemplate)
-        inputs.properties(clientMixinTemplate)
-        inputs.property('recipeUnlockCondition', rootProject.recipe_unlock_condition)
-        filesMatching('data/portalix/advancement/recipes/*.json') {
-            expand(recipe_unlock_condition: rootProject.recipe_unlock_condition)
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        configureEach {
+            args '-mixin.config', 'portalix.mixins.json'
+            workingDirectory project.file("run/${name}")
+            mods { portalix { source sourceSets.main } }
         }
-        filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', '*.mixins.json']) {
-            expand(metadata + compatMixinTemplate + clientMixinTemplate)
-        }
-    }
-    tasks.withType(Jar).configureEach {
-        from(rootProject.file('LICENSE.md'))
-        preserveFileTimestamps = false
-        reproducibleFileOrder = true
-    }
-    base.archivesName = "Portalix-${project.name}-${rootProject.minecraft_version}"
-
-    dependencies {
-        testImplementation platform('org.junit:junit-bom:5.13.4')
-        testImplementation 'org.junit.jupiter:junit-jupiter'
-        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    }
-    tasks.withType(Test).configureEach {
-        useJUnitPlatform()
-        maxHeapSize = '2G'
-        testLogging { events 'failed', 'skipped' }
+        client {}
+        server { args '--nogui' }
+        gameTestServer { property 'forge.enabledGameTestNamespaces', 'portalix' }
     }
 }
 
-apply from: 'gradle/testing/regression.gradle'
-
-tasks.register('sourceOrigins') {
-    group = 'help'
-    description = 'Shows which production source or resource each loader uses for -PsourceFile.'
-    def requestedFile = providers.gradleProperty('sourceFile')
-    def loaders = [project(':fabric'), project(':neoforge')]
-    doLast {
-        def query = requestedFile.getOrElse('')
-        if (!query) throw new GradleException('Set -PsourceFile to a file name or source-relative path.')
-
-        logger.lifecycle("Minecraft ${minecraftVersion} source layers: ${versionDirectory.name} -> shared")
-        def matches = []
-        loaders.each { loader ->
-            ['main', 'client'].each { name ->
-                def sourceSet = loader.sourceSets[name]
-                [java: sourceSet.java, resources: sourceSet.resources].each { kind, sources ->
-                    sources.asFileTree.visit { entry ->
-                        if (!entry.directory && (entry.name == query || entry.path == query)) {
-                            matches.add("${loader.name}/${name}/${kind}: ${relativePath(entry.file)}")
-                        }
-                    }
-                }
-            }
-        }
-        if (matches.isEmpty()) throw new GradleException("No production source matches '${query}' for Minecraft ${minecraftVersion}.")
-        matches.toSorted().each { logger.lifecycle(it) }
+repositories {
+    ivy {
+        name = 'OpticsReleases'
+        url = uri('https://github.com/AuramMods/Optics/releases/download')
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeVersion 'art.arcane.portalforge', 'OpticsPortals', optics_version }
     }
+    mavenCentral()
 }
 
-tasks.named('wrapper', Wrapper) {
-    def unixLauncher = layout.projectDirectory.file('gradlew').asFile
-    def windowsLauncher = layout.projectDirectory.file('gradlew.bat').asFile
-    def launcherSource = layout.projectDirectory.file('gradle/wrapper/PortalixGradle.java').asFile
-
-    // Keep the working launchers until both generated scripts have been adapted.
-    scriptFile = new File(temporaryDir, unixLauncher.name)
-    outputs.files(unixLauncher, windowsLauncher)
-
-    doLast {
-        def adaptLauncher = { File generated, String appHome, String pathSeparator, String argumentSeparator ->
-            def argument = { File directory, File file ->
-                def relative = directory.toPath().relativize(file.toPath()).toString().replace(File.separator, pathSeparator)
-                "\"${appHome}${relative}\""
-            }
-            String original = "-jar ${argument(generated.parentFile, jarFile)}"
-            String script = Files.readString(generated.toPath())
-            if (script.count(original) != 1) {
-                throw new GradleException("Cannot adapt generated wrapper script ${generated.name}: expected one ${original} invocation.")
-            }
-            String replacement = [
-                '--enable-native-access=ALL-UNNAMED',
-                "-classpath ${argument(unixLauncher.parentFile, jarFile)}",
-                argument(unixLauncher.parentFile, launcherSource)
-            ].join(argumentSeparator)
-            Files.writeString(generated.toPath(), script.replace(original, replacement))
-        }
-
-        adaptLauncher(scriptFile, '$APP_HOME/', '/', " \\\n        ")
-        adaptLauncher(batchScript, '%APP_HOME%\\', '\\', ' ')
-        Files.copy(scriptFile.toPath(), unixLauncher.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
-        // cmd.exe may still be running the batch file during regeneration.
-        Files.write(windowsLauncher.toPath(), Files.readAllBytes(batchScript.toPath()))
-    }
+dependencies {
+    testImplementation 'org.mockito:mockito-core:5.11.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
+    implementation fg.deobf("art.arcane.portalforge:OpticsPortals:${optics_version}")
 }
 
-def releaseDirectory = layout.projectDirectory.dir('common/build/libs')
-[project(':fabric'), project(':neoforge')].each { loader ->
-    def releaseJars = fileTree(releaseDirectory) {
-        include "${loader.base.archivesName.get()}-*.jar"
-    }
-
-    // Append the copy after the loader's packaging and signing actions.
-    loader.afterEvaluate {
-        loader.tasks.named(loader.releaseArchiveTask, org.gradle.jvm.tasks.Jar) {
-            def releaseCopy = archiveFileName.map { releaseDirectory.file(it) }
-            def obsoleteJars = releaseJars - files(releaseCopy)
-            outputs.file(releaseCopy).withPropertyName('releaseCopy')
-            outputs.upToDateWhen { obsoleteJars.isEmpty() }
-
-            doLast {
-                def destination = releaseCopy.get().asFile.toPath()
-                Files.createDirectories(destination.parent)
-                Files.copy(archiveFile.get().asFile.toPath(), destination, StandardCopyOption.REPLACE_EXISTING)
-                obsoleteJars.each { Files.deleteIfExists(it.toPath()) }
-            }
-        }
-    }
-
-    loader.tasks.named('clean', Delete) { delete releaseJars }
-    tasks.named('clean', Delete) { delete releaseJars }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('processResources') {
+    inputs.properties(version: project.version, optics_version: optics_version)
+    filesMatching('META-INF/mods.toml') { expand(version: project.version, optics_version: optics_version) }
+}
+tasks.named('test') { useJUnitPlatform() }
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+jar {
+    from('LICENSE.md')
+    manifest.attributes('Implementation-Version': project.version, 'MixinConfigs': 'portalix.mixins.json')
+    finalizedBy 'reobfJar'
 }
 
-tasks.named('assemble') {
-    dependsOn ":fabric:${project(':fabric').releaseArchiveTask}", ':neoforge:jar'
-}
-
-defaultTasks 'build'
-
-def singleVersion = providers.gradleProperty('mcVersion').isPresent()
-def invocation = gradle.startParameter
-supportedMinecraftVersions.each { target ->
-    def taskName = "build${target}"
-    def current = target == minecraftVersion
-    def versionBuild = tasks.register(taskName, current ? DefaultTask : JavaExec) {
-        group = 'build'
-        description = "Builds and checks Fabric and NeoForge for Minecraft ${target}."
-        if (current) {
-            dependsOn 'assemble', 'check', ':common:build', ':fabric:build', ':neoforge:build'
-        } else {
-            // GradleBuild cannot load our included test-infrastructure build.
-            classpath = files('gradle/wrapper/gradle-wrapper.jar')
-            mainClass = 'org.gradle.wrapper.GradleWrapperMain'
-            jvmArgs '--enable-native-access=ALL-UNNAMED'
-            args '--gradle-user-home', gradle.gradleUserHomeDir,
-                '--project-cache-dir', new File(minecraftCacheRoot, target)
-            if (invocation.offline) args '--offline'
-            if (invocation.rerunTasks) args '--rerun-tasks'
-            invocation.excludedTaskNames.each { args '-x', it }
-            invocation.projectProperties.each { key, value ->
-                if (key != 'mcVersion') args "-P${key}=${value}"
-            }
-            args "-PmcVersion=${target}", ':build'
-        }
-    }
-    if (current || !singleVersion) {
-        tasks.named('build') { dependsOn versionBuild }
+sourceSets {
+    qa {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     }
 }
+tasks.register('qaJar', Jar) {
+    archiveClassifier = 'qa'
+    from sourceSets.qa.output
+}
+reobf { qaJar {} }

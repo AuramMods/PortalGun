@@ -1,0 +1,16 @@
+{
+  "type": "portalix:gun_upgrade",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "portalix:portal_gun"
+    },
+    {
+      "item": "portalix:potatos"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "portalix:potato_portal_gun"
+  }
+}

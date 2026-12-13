@@ -1,0 +1,22 @@
+{
+  "type": "portalix:gun_upgrade",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "portalix:portal_gun"
+    },
+    {
+      "item": "portalix:control_board"
+    },
+    {
+      "item": "minecraft:yellow_dye"
+    },
+    {
+      "item": "minecraft:red_dye"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "portalix:orange_portal_gun"
+  }
+}

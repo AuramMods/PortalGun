@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="LicenseRef-PolyForm-Perimeter-1.0.1"
+[[mods]]
+modId="portalixqa"
+version="1"
+displayName="Portalix test client"
+displayTest="IGNORE_ALL_VERSION"

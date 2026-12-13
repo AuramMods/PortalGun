@@ -1,7 +1,0 @@
-{
-  "loaders": ["fabric", "neoforge"],
-  "renderers": ["native", "sodium", "sodium-iris"],
-  "backends": ["opengl", "vulkan"],
-  "nativeTransparency": true,
-  "unsupported": []
-}
