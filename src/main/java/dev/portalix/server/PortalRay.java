@@ -1,5 +1,6 @@
 package dev.portalix.server;
 
+import art.arcane.portalforge.api.PortalShips;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.world.entity.Entity;
@@ -11,6 +12,10 @@ import net.minecraft.world.phys.*;
  * ends it.
  */
 public record PortalRay(HitResult hit, Vec3 direction, double distance, boolean crossed) {
+  public Vec3 worldHit(Entity actor) {
+    return hit instanceof BlockHitResult block ? PortalShips.hitPoint(actor.level(), block, 1) : hit.getLocation();
+  }
+
   public static boolean near(List<GunPortals.Route> routes, Entity actor, Vec3 eye, double reach) {
     double range = reach + 1.2;
     for (var r : routes)
@@ -35,9 +40,10 @@ public record PortalRay(HitResult hit, Vec3 direction, double distance, boolean 
               new ClipContext(
                   start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, actor));
       HitResult hit = block;
-      double nearest = start.distanceTo(block.getLocation());
+      var endPoint = PortalShips.hitPoint(level, block, 1);
+      double nearest = start.distanceTo(endPoint);
       for (var entity :
-          level.getEntities(actor, new AABB(start, block.getLocation()).inflate(1), target)) {
+          level.getEntities(actor, new AABB(start, endPoint).inflate(1), target)) {
         var box = entity.getBoundingBox().inflate(entity.getPickRadius());
         var pos = box.contains(start) ? start : box.clip(start, end).orElse(null);
         if (pos != null && start.distanceTo(pos) < nearest) {

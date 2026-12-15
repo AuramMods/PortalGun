@@ -93,6 +93,16 @@ public final class PortalServerEvents {
   }
 
   @SubscribeEvent
+  public static void shipRemoved(art.arcane.portalforge.api.PortalShipRemoved event) {
+    GunPortals.get(event.level().getServer()).removed(event);
+  }
+
+  @SubscribeEvent
+  public static void moved(art.arcane.portalforge.api.PortalShipMove event) {
+    GunPortals.get(event.level().getServer()).moved(event);
+  }
+
+  @SubscribeEvent
   public static void removed(PortalEvent.Removed e) {
     GunPortals.get(e.server()).externallyRemoved(e.pair().first().id());
   }
@@ -227,7 +237,11 @@ public final class PortalServerEvents {
         continue;
       }
       int age = server.getTickCount() - shot.startTick;
-      var impact = shot.trace.hit().getLocation();
+      var impact = shot.trace.impact(shot.level);
+      if (impact == null) {
+        it.remove();
+        continue;
+      }
       var point = shot.start.lerp(impact, Math.min(1, (double) age / shot.duration));
       var dust = dust(shot.variant.particleColor(shot.secondary));
       shot.level.sendParticles(dust, point.x, point.y, point.z, 4, .03, .03, .03, 0);
@@ -236,7 +250,7 @@ public final class PortalServerEvents {
       if (shot.trace.kind() != BlockPortalPlacement.End.BLOCK) continue;
       var face =
           BlockPortalPlacement.find(
-              player, shot.trace.hit(), shot.yaw, portals.obstacles(shot.gun, shot.secondary));
+              player, shot.trace, shot.yaw, portals.obstacles(shot.gun, shot.secondary));
       boolean placed;
       try {
         placed =
@@ -264,7 +278,7 @@ public final class PortalServerEvents {
           placed ? shot.secondary ? "portal_open_orange" : "portal_open_blue" : "invalid_surface");
     }
     portals.tick(server);
-    GunTraversal.tick(server, portals.routes());
+    GunTraversal.tick(server, portals.routes(server));
     Carry.tick(server);
     for (var p : server.getPlayerList().getPlayers()) PortalEndpoints.sync(p, portals.marks());
   }

@@ -70,7 +70,7 @@ public final class PortalSurface {
   }
 
   public static boolean coplanar(PortalEndpoint a, PortalEndpoint b) {
-    return a.dimension().equals(b.dimension())
+    return a.sameGrid(b)
         && a.normal().dot(b.normal()) > 1 - EPSILON
         && Math.abs(b.center().subtract(a.center()).dot(a.normal())) < EPSILON;
   }

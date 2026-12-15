@@ -32,7 +32,7 @@ abstract class PortalPicking {
     var hit = result.hit();
     if (result.distance()
         > (hit instanceof EntityHitResult ? player.getEntityReach() : player.getBlockReach())) {
-      var pos = hit.getLocation();
+      var pos = result.worldHit(player);
       hit =
           BlockHitResult.miss(
               pos, Direction.getNearest(look.x, look.y, look.z), BlockPos.containing(pos));

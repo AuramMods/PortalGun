@@ -16,7 +16,7 @@ public interface GunPortalReach extends IForgePlayer {
     var player = (Player) (Object) this;
     var routes =
         player instanceof ServerPlayer sp
-            ? GunPortals.get(sp.server).routes()
+            ? GunPortals.get(sp.server).routes(sp.server)
             : PortalEndpoints.clientRoutes();
     var eye = player.getEyePosition();
     if (!PortalRay.near(routes, player, eye, reach)) return null;

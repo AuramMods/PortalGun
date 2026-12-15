@@ -27,7 +27,7 @@ record OpticsOpening(PortalOpening opening, PortalPlacement placement) {
             ? (float) Math.toDegrees(Math.atan2(-up.x, up.z)) + (face == Direction.UP ? 180 : 0)
             : 0;
     return new OpticsOpening(
-        new PortalOpening(endpoint.dimension(), origin, anchorFace, 1, 2),
+        new PortalOpening(endpoint.dimension(), origin, anchorFace, 1, 2, endpoint.mount()),
         new PortalPlacement(offset.x, offset.y, offset.z, yaw, pitch, 0));
   }
 }

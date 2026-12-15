@@ -1,5 +1,6 @@
 package dev.portalix.portal.placement;
 
+import art.arcane.portalforge.api.PortalShips;
 import dev.portalix.portal.placement.BlockPortalPlacement.ShotTrace;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -37,6 +38,26 @@ final class LoadedBlockRaycast implements BlockGetter {
   }
 
   ShotTrace cast(ServerPlayer owner, Vec3 start, Vec3 end, boolean stopAtWater) {
+    var nearest = castGrid(owner, start, end, stopAtWater, null);
+    for (var ship : PortalShips.intersecting(level, new AABB(start, end).inflate(.001))) {
+      var frame = ship.current();
+      var hit = castGrid(owner, ship.storage(frame.local(start)), ship.storage(frame.local(end)),
+          stopAtWater, ship);
+      if (hit.kind() == BlockPortalPlacement.End.MISS) continue;
+      var grid = hit.hit();
+      var local = ship.local(grid.getLocation());
+      var world = frame.world(local);
+      if (world.distanceToSqr(start) >= nearest.hit().getLocation().distanceToSqr(start)) continue;
+      var forward = frame.localVector(PortalSurface.up(Direction.UP, owner.getYRot()));
+      float yaw = (float) Math.toDegrees(Math.atan2(-forward.x, forward.z));
+      nearest = new ShotTrace(new BlockHitResult(world, grid.getDirection(), grid.getBlockPos(),
+          grid.isInside()), hit.kind(), ship.mount(grid.getBlockPos()), local, yaw);
+    }
+    return nearest;
+  }
+
+  private ShotTrace castGrid(ServerPlayer owner, Vec3 start, Vec3 end, boolean stopAtWater,
+      PortalShips.Ship ship) {
     var context =
         new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, owner);
     return BlockGetter.traverseBlocks(
@@ -44,8 +65,10 @@ final class LoadedBlockRaycast implements BlockGetter {
         end,
         context,
         (ray, pos) -> {
+          if (ship != null && !BlockPortalPlacement.owns(level, ship, pos)) return null;
           var chunk = chunkAt(pos);
           if (chunk == null) {
+            if (ship != null) return null;
             AABB cell = new AABB(pos);
             Vec3 boundary = cell.contains(start) ? start : cell.clip(start, end).orElse(end);
             return miss(start, boundary);

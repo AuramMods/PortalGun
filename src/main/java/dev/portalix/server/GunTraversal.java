@@ -102,8 +102,8 @@ public final class GunTraversal {
     Projectile entity = event.getProjectile();
     if (!(entity.level() instanceof ServerLevel level)
         || !(event.getRayTraceResult() instanceof BlockHitResult hit)) return;
-    var point = hit.getLocation();
-    for (var route : GunPortals.get(level.getServer()).routes()) {
+    var point = art.arcane.portalforge.api.PortalShips.hitPoint(level, hit, 1);
+    for (var route : GunPortals.get(level.getServer()).routes(level.getServer())) {
       var from = route.from();
       if (from.dimension() == level.dimension()
           && entity.getDeltaMovement().dot(from.normal()) < 0

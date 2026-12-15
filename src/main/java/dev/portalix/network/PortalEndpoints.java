@@ -1,5 +1,7 @@
 package dev.portalix.network;
 
+import art.arcane.portalforge.api.PortalMount;
+import art.arcane.portalforge.api.PortalShips;
 import dev.portalix.api.PortalEndpoint;
 import dev.portalix.server.GunPortals;
 import java.util.*;
@@ -31,7 +33,34 @@ public record PortalEndpoints(List<GunPortals.Mark> marks) {
   }
 
   public static List<GunPortals.Route> clientRoutes() {
-    return client;
+    if (client.stream().noneMatch(route -> route.from().mount() != null || route.to().mount() != null)) return client;
+    return GunPortals.routesFor(renderedMarks());
+  }
+
+  public static List<GunPortals.Mark> renderedMarks() {
+    var game = net.minecraft.client.Minecraft.getInstance();
+    if (game.level == null) return List.of();
+    var result = new ArrayList<GunPortals.Mark>();
+    for (var mark : clientMarks) {
+      var face = sample(mark.face(), game.level, game.getFrameTime());
+      if (face == null) continue;
+      var exit = mark.exit() == null ? null : sample(mark.exit(), game.level, game.getFrameTime());
+      result.add(new GunPortals.Mark(face, mark.color(), exit));
+    }
+    return result;
+  }
+
+  public static PortalEndpoint sample(PortalEndpoint face, Level level, float time) {
+    if (face.mount() == null) return face;
+    if (level == null || !face.dimension().equals(level.dimension())) return null;
+    var ship = PortalShips.get(level, face.mount().vessel());
+    if (ship == null) return null;
+    var frame = level.isClientSide ? PortalShips.render(level, ship.id(), time) : ship.current();
+    return frame == null ? null : face.world(frame);
+  }
+
+  private static boolean mounted(GunPortals.Mark mark) {
+    return mark.face().mount() != null || mark.exit() != null && mark.exit().mount() != null;
   }
 
   public static void clearClient() {
@@ -55,17 +84,20 @@ public record PortalEndpoints(List<GunPortals.Mark> marks) {
         && old.chunk.equals(chunk)
         && old.level == player.level().dimension()
         && old.viewDistance == distance
-        && old.revision == marks) return;
+        && old.revision == marks && (player.tickCount % 4 != 0 || marks.stream().noneMatch(PortalEndpoints::mounted))) return;
+    boolean ships = GunNetwork.SHIPS.isRemotePresent(player.connection.connection);
     var near =
         marks.stream()
-            .filter(
-                r ->
-                    r.face().dimension() == player.level().dimension()
-                        && (nearChunk(chunk, r.face().center(), distance)
-                            || (r.exit() != null && nearChunk(chunk, r.exit().center(), 3))))
+            .filter(mark -> {
+              if (mark.face().dimension() != player.level().dimension() || !ships && mounted(mark)) return false;
+              var face = sample(mark.face(), player.level(), 1);
+              var exit = mark.exit() == null ? null : sample(mark.exit(), player.level(), 1);
+              return face != null && (nearChunk(chunk, face.center(), distance)
+                  || exit != null && nearChunk(chunk, exit.center(), 3));
+            })
             .toList();
     if (old == null || !old.visible.equals(near))
-      GunNetwork.CHANNEL.send(
+      (ships ? GunNetwork.SHIPS : GunNetwork.CHANNEL).send(
           PacketDistributor.PLAYER.with(() -> player), new PortalEndpoints(near));
     sent.put(player.getUUID(), new Sent(chunk, player.level().dimension(), distance, marks, near));
   }
@@ -83,6 +115,30 @@ public record PortalEndpoints(List<GunPortals.Mark> marks) {
           buf.writeInt(r.color());
           buf.writeNullable(r.exit(), PortalEndpoints::write);
         });
+  }
+
+  void encodeShips(FriendlyByteBuf buffer) {
+    encode(buffer);
+    for (var mark : marks) {
+      writeMount(buffer, mark.face());
+      if (mark.exit() != null) writeMount(buffer, mark.exit());
+    }
+  }
+
+  private static void writeMount(FriendlyByteBuf buffer, PortalEndpoint face) {
+    buffer.writeNullable(face.mount(), (output, mount) -> {
+      output.writeUUID(mount.vessel());
+      output.writeBlockPos(mount.support());
+    });
+  }
+
+  private static PortalEndpoint readMount(FriendlyByteBuf buffer, PortalEndpoint face) {
+    return face.mounted(buffer.readNullable(input -> new PortalMount(input.readUUID(), input.readBlockPos())));
+  }
+
+  static PortalEndpoints decodeShips(FriendlyByteBuf buffer) {
+    return new PortalEndpoints(decode(buffer).marks().stream().map(mark -> new GunPortals.Mark(
+        readMount(buffer, mark.face()), mark.color(), mark.exit() == null ? null : readMount(buffer, mark.exit()))).toList());
   }
 
   static PortalEndpoints decode(FriendlyByteBuf b) {

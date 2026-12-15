@@ -48,7 +48,7 @@ final class Carry {
         p.getEyePosition(),
         p.getLookAngle(),
         length,
-        GunPortals.get(p.server).routes(),
+        GunPortals.get(p.server).routes(p.server),
         e -> entities && e.isAlive() && !e.isSpectator());
   }
 
@@ -68,7 +68,7 @@ final class Carry {
         continue;
       }
       var goal = aim(p, 2.125, false);
-      var delta = goal.hit().getLocation().subtract(e.getBoundingBox().getCenter());
+      var delta = goal.worldHit(p).subtract(e.getBoundingBox().getCenter());
       if (delta.lengthSqr() > 25) {
         it.remove();
         continue;

@@ -37,10 +37,13 @@ final class PortalHum extends AbstractTickableSoundInstance {
     if (mc.player == null || mc.player.tickCount % 10 != 0) return;
     var sounds = mc.getSoundManager();
     playing.values().removeIf(sound -> !sounds.isActive(sound));
-    for (var route : PortalEndpoints.clientRoutes()) {
-      var face = route.from();
-      if (audible(mc, face) && !playing.containsKey(face)) {
+    for (var mark : PortalEndpoints.clientMarks()) {
+      if (mark.exit() == null) continue;
+      var face = mark.face();
+      var live = PortalEndpoints.sample(face, mc.level, mc.getFrameTime());
+      if (live != null && audible(mc, live) && !playing.containsKey(face)) {
         var sound = new PortalHum(face);
+        sound.tick();
         playing.put(face, sound);
         sounds.play(sound);
       }
@@ -49,7 +52,15 @@ final class PortalHum extends AbstractTickableSoundInstance {
 
   @Override
   public void tick() {
-    if (!audible(Minecraft.getInstance(), source)
-        || PortalEndpoints.clientRoutes().stream().noneMatch(r -> source.equals(r.from()))) stop();
+    var game = Minecraft.getInstance();
+    var live = PortalEndpoints.sample(source, game.level, game.getFrameTime());
+    if (live == null || !audible(game, live) || PortalEndpoints.clientMarks().stream()
+        .noneMatch(mark -> mark.exit() != null && source.equals(mark.face()))) {
+      stop();
+      return;
+    }
+    x = live.center().x;
+    y = live.center().y;
+    z = live.center().z;
   }
 }

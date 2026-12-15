@@ -38,6 +38,7 @@ public final class GunPortals extends SavedData {
       putVec(tag, "normal", face.normal());
       putVec(tag, "up", face.up());
       tag.putInt("color", color);
+      if (face.mount() != null) face.mount().save(tag);
       return tag;
     }
 
@@ -50,7 +51,7 @@ public final class GunPortals extends SavedData {
               vec(tag, "normal"),
               vec(tag, "up"),
               1,
-              2),
+              2, PortalMount.load(tag)),
           tag.getInt("color"));
     }
   }
@@ -66,7 +67,27 @@ public final class GunPortals extends SavedData {
     return marks;
   }
 
-  public record Route(PortalEndpoint from, PortalEndpoint to) {
+  public record Route(PortalEndpoint from, PortalEndpoint to, PortalFrame entry,
+      PortalFrame exit, PortalFrame previous) {
+    public Route(PortalEndpoint from, PortalEndpoint to) {
+      this(from, to, null, null, null);
+    }
+
+    public Route sample(PortalFrame source, PortalFrame target, PortalFrame last) {
+      if (from.mount() != null && source == null || to.mount() != null && target == null) return null;
+      return new Route(source == null ? from : from.world(source), target == null ? to : to.world(target),
+          source, target, last);
+    }
+
+    Vec3 relativeStart(Vec3 start) {
+      return previous == null ? start : entry.world(previous.local(start));
+    }
+
+    Vec3 velocity(Vec3 contact, Vec3 motion) {
+      var result = vector(entry == null ? motion : motion.subtract(entry.velocityAt(contact)));
+      return exit == null ? result : result.add(exit.velocityAt(point(contact)));
+    }
+
     public Vec3 vector(Vec3 v) {
       return to.right()
           .scale(-v.dot(from.right()))
@@ -81,6 +102,78 @@ public final class GunPortals extends SavedData {
 
   public List<Route> routes() {
     return routes;
+  }
+
+  public List<Route> routes(MinecraftServer server) {
+    if (routes.stream().noneMatch(route -> route.from.mount() != null || route.to.mount() != null)) return routes;
+    var live = new ArrayList<Route>();
+    for (var route : routes) {
+      var level = server.getLevel(route.from.dimension());
+      if (level == null) continue;
+      var source = route.from.mount() == null ? null : PortalShips.get(level, route.from.mount().vessel());
+      var target = route.to.mount() == null ? null : PortalShips.get(level, route.to.mount().vessel());
+      var sample = route.sample(source == null ? null : source.current(), target == null ? null : target.current(),
+          source == null ? null : source.previous());
+      if (sample != null) live.add(sample);
+    }
+    return live;
+  }
+
+  private static End remap(PortalShipMove event, End end) {
+    if (end == null || !event.level().dimension().equals(end.face.dimension())) return end;
+    var face = end.face;
+    var old = face.mount() == null ? null : PortalShips.get(event.level(), face.mount().vessel());
+    if (face.mount() != null && old == null) return end;
+    var blocks = end.support.blocks();
+    if (old != null) blocks = blocks.stream().map(old::storage).toList();
+    if (blocks.stream().noneMatch(event::moved)) return end;
+    if (!blocks.stream().allMatch(event::moved)) return null;
+    var support = blocks.get(0);
+    var destination = event.destination(support);
+    var ship = PortalShips.containing(event.level(), destination);
+    if (ship == null && PortalShips.inStorage(event.level(), destination)) return null;
+    var center = event.point(support, old == null ? face.center() : old.storage(face.center()));
+    var moved = new PortalEndpoint(face.dimension(), ship == null ? center : ship.local(center),
+        event.vector(face.normal()), event.vector(face.up()), face.width(), face.height(),
+        ship == null ? null : ship.mount(destination));
+    return new End(moved, end.color);
+  }
+
+  void moved(PortalShipMove event) {
+    var server = event.level().getServer();
+    var api = OpticsPortalsApi.portals(server);
+    for (var entry : List.copyOf(guns.entrySet())) {
+      var pair = entry.getValue();
+      if (pair.opticsId != null) event.handled(pair.opticsId);
+      var blue = remap(event, pair.blue);
+      var orange = remap(event, pair.orange);
+      if (blue == pair.blue && orange == pair.orange) continue;
+      editing = true;
+      try {
+        var linked = pair.opticsId == null ? null : api.find(pair.opticsId).orElse(null);
+        if (linked != null && (blue == null || orange == null)) {
+          api.remove(pair.opticsId);
+          linked = null;
+        }
+        if (linked != null) {
+          if (blue != pair.blue) {
+            var next = OpticsOpening.of(blue.face, false);
+            api.move(linked.first().id(), next.opening(), next.placement());
+          }
+          if (orange != pair.orange) {
+            var next = OpticsOpening.of(orange.face, true);
+            api.move(linked.second().id(), next.opening(), next.placement());
+          }
+        }
+        if (blue == null && orange == null) guns.remove(entry.getKey());
+        else guns.put(entry.getKey(), new Pair(blue, orange, linked == null ? null : pair.opticsId));
+        changed();
+      } catch (IllegalArgumentException invalid) {
+        invalidate(server, entry.getKey(), blue != pair.blue, orange != pair.orange);
+      } finally {
+        editing = false;
+      }
+    }
   }
 
   public static GunPortals get(MinecraftServer server) {
@@ -148,6 +241,19 @@ public final class GunPortals extends SavedData {
 
   public void clear(MinecraftServer server, UUID gun) {
     invalidate(server, gun, true, true);
+  }
+
+  void removed(PortalShipRemoved event) {
+    for (var entry : List.copyOf(guns.entrySet())) {
+      var pair = entry.getValue();
+      boolean blue = onShip(pair.blue, event.vessel());
+      boolean orange = onShip(pair.orange, event.vessel());
+      if (blue || orange) invalidate(event.level().getServer(), entry.getKey(), blue, orange);
+    }
+  }
+
+  private static boolean onShip(End end, UUID id) {
+    return end != null && end.face.mount() != null && end.face.mount().vessel().equals(id);
   }
 
   private void invalidate(MinecraftServer server, UUID gun, boolean blue, boolean orange) {

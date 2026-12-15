@@ -33,7 +33,7 @@ public final class PortalMarks {
     var out = buffers.getBuffer(DECAL);
     int frame = (int) ((mc.level.getGameTime() / 3) % 16);
     float u = (frame % 4) * .25f, v = (frame / 4) * FRAME_HEIGHT;
-    for (var mark : PortalEndpoints.clientMarks()) {
+    for (var mark : PortalEndpoints.renderedMarks()) {
       var face = mark.face();
       if (face.dimension() != mc.level.dimension()) continue;
       var normal = face.normal();

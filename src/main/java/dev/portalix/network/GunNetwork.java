@@ -16,8 +16,18 @@ public final class GunNetwork {
 
   static final SimpleChannel CHANNEL =
       NetworkRegistry.newSimpleChannel(PortalixMod.id("gun"), () -> "2", "2"::equals, "2"::equals);
+  static final SimpleChannel SHIPS = NetworkRegistry.ChannelBuilder.named(PortalixMod.id("ship_marks"))
+      .networkProtocolVersion(() -> "1").clientAcceptedVersions(NetworkRegistry.acceptMissingOr("1"))
+      .serverAcceptedVersions(NetworkRegistry.acceptMissingOr("1")).simpleChannel();
 
   public static void register() {
+    SHIPS.messageBuilder(PortalEndpoints.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+        .encoder(PortalEndpoints::encodeShips)
+        .decoder(PortalEndpoints::decodeShips)
+        .consumerMainThread((msg, ctx) -> {
+          msg.receive();
+          ctx.get().setPacketHandled(true);
+        }).add();
     CHANNEL
         .messageBuilder(PortalEndpoints.class, 1, NetworkDirection.PLAY_TO_CLIENT)
         .encoder(PortalEndpoints::encode)

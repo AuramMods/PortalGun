@@ -1,12 +1,34 @@
 package dev.portalix.api;
 
+import art.arcane.portalforge.api.PortalMount;
+import art.arcane.portalforge.api.PortalFrame;
 import java.util.Objects;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public record PortalEndpoint(
-    ResourceKey<Level> dimension, Vec3 center, Vec3 normal, Vec3 up, double width, double height) {
+    ResourceKey<Level> dimension, Vec3 center, Vec3 normal, Vec3 up, double width, double height,
+    PortalMount mount) {
+  public PortalEndpoint(ResourceKey<Level> dimension, Vec3 center, Vec3 normal, Vec3 up,
+      double width, double height) {
+    this(dimension, center, normal, up, width, height, null);
+  }
+
+  public PortalEndpoint mounted(PortalMount anchor) {
+    return new PortalEndpoint(dimension, center, normal, up, width, height, anchor);
+  }
+
+  public PortalEndpoint world(PortalFrame frame) {
+    return new PortalEndpoint(dimension, frame.world(center), frame.worldVector(normal),
+        frame.worldVector(up), width, height, mount);
+  }
+
+  public boolean sameGrid(PortalEndpoint other) {
+    return dimension.equals(other.dimension) && (mount == null ? other.mount == null
+        : other.mount != null && mount.vessel().equals(other.mount.vessel()));
+  }
+
   public PortalEndpoint {
     Objects.requireNonNull(dimension);
     Objects.requireNonNull(center);
