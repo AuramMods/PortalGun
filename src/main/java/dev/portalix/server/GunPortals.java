@@ -59,6 +59,11 @@ public final class GunPortals extends SavedData {
   private record Pair(End blue, End orange, UUID opticsId) {}
 
   private final Map<UUID, Pair> guns = new HashMap<>();
+  private final Set<UUID> linked = new HashSet<>();
+
+  boolean owns(UUID id) {
+    return linked.contains(id);
+  }
   private boolean editing;
   private List<Route> routes = List.of();
   private List<Mark> marks = List.of();
@@ -77,10 +82,6 @@ public final class GunPortals extends SavedData {
       if (from.mount() != null && source == null || to.mount() != null && target == null) return null;
       return new Route(source == null ? from : from.world(source), target == null ? to : to.world(target),
           source, target, last);
-    }
-
-    Vec3 relativeStart(Vec3 start) {
-      return previous == null ? start : entry.world(previous.local(start));
     }
 
     Vec3 velocity(Vec3 contact, Vec3 motion) {
@@ -342,7 +343,9 @@ public final class GunPortals extends SavedData {
 
   private void rebuildEndpoints() {
     var endpoints = new ArrayList<Mark>();
+    linked.clear();
     for (var p : guns.values()) {
+      if (p.opticsId != null) linked.add(p.opticsId);
       if (p.blue != null)
         endpoints.add(
             new Mark(p.blue.face, p.blue.color, p.opticsId == null ? null : p.orange.face));

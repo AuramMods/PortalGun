@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,25 @@ class MountedGunTest {
       new Vec3(0, 0, 1), new Vec3(0, 1, 0), 1, 2);
   private final PortalEndpoint first = fixed.mounted(new PortalMount(UUID.randomUUID(), BlockPos.ZERO));
   private final PortalEndpoint second = fixed.mounted(new PortalMount(UUID.randomUUID(), BlockPos.ZERO));
+
+  @Test
+  void backedSurfaceSweepsAStationaryPlayerButNotABystanderOrRetreat() {
+    var before = new PortalFrame(Vec3.ZERO, new Quaterniond(), Vec3.ZERO, new Vec3(0, 0, 4), Vec3.ZERO);
+    var after = new PortalFrame(new Vec3(0, 0, 4), new Quaterniond(), Vec3.ZERO, before.linearPerTick(), Vec3.ZERO);
+    var route = new GunPortals.Route(first, fixed).sample(after, null, before);
+    var center = new Vec3(.5, .9, 3);
+    var box = AABB.ofSize(center, .6, 1.8, .6);
+    var hit = GunTraversal.contact(route, box, center, Vec3.ZERO, false);
+    assertNotNull(hit);
+    assertEquals(5, hit.point().z, 1e-7);
+    assertEquals(4, route.velocity(hit.point(), hit.motion()).z, 1e-7);
+    assertNull(GunTraversal.contact(route, box.move(.4, 0, 0), center.add(.4, 0, 0), Vec3.ZERO, false));
+    assertNull(GunTraversal.contact(new GunPortals.Route(first, fixed).sample(before, null, after), box, center, Vec3.ZERO, false));
+    var stationary = new GunPortals.Route(fixed, fixed);
+    var wall = box.move(0, 0, -1.7);
+    assertNotNull(GunTraversal.contact(stationary, wall, center, Vec3.ZERO, false));
+    assertNull(GunTraversal.contact(stationary, wall, wall.getCenter(), Vec3.ZERO, false));
+  }
 
   @Test
   void identicalLocalCellsOnDifferentShipsAreIndependent() {

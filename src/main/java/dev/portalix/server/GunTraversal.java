@@ -1,6 +1,8 @@
 package dev.portalix.server;
 
 import art.arcane.portalforge.api.PortalTraverseEvent;
+import art.arcane.portalforge.api.PortalSweep;
+import art.arcane.portalforge.PortalBoarding;
 import dev.portalix.PortalixMod;
 import dev.portalix.api.PortalEndpoint;
 import java.util.*;
@@ -58,11 +60,19 @@ public final class GunTraversal {
       var from = route.from();
       var level = server.getLevel(from.dimension());
       if (level == null || !level.hasChunkAt(BlockPos.containing(from.center()))) continue;
-      var nearby = AABB.ofSize(from.center(), 4, 5, 4);
+      var nearby = AABB.ofSize(from.center(), 8, 8, 8);
+      if (route.previous() != null) {
+        var local = route.entry().local(from.center());
+        var old = route.previous().world(local);
+        var cosine = Math.abs(route.previous().rotation().dot(route.entry().rotation()));
+        nearby = nearby.minmax(AABB.ofSize(old, 8, 8, 8)).inflate(
+            local.distanceTo(route.entry().pivot()) * Math.max(0, 1 - cosine)
+                + route.entry().pivot().distanceTo(route.previous().pivot()));
+      }
       for (var entity :
           level.getEntities(
               (Entity) null, nearby, e -> e.isAlive() && !e.isPassenger() && !e.isSpectator())) {
-        if (crossed.containsKey(entity.getUUID())) continue;
+        if (crossed.containsKey(entity.getUUID()) || PortalBoarding.cooling(entity)) continue;
         var box = entity.getBoundingBox();
         Vec3 center = box.getCenter();
         Vec3 delta = entity.position().subtract(entity.xo, entity.yo, entity.zo);
@@ -73,28 +83,45 @@ public final class GunTraversal {
           var last = previous.get(p.getUUID());
           if (last != null && last.level == level) {
             Vec3 movement = p.position().subtract(last.position);
-            if (movement.lengthSqr() < 16) delta = movement;
+            if (movement.lengthSqr() >= 1024) continue;
+            delta = movement;
           }
         }
-        double radius = radius(box, from.normal());
-        double depth = center.subtract(from.center()).dot(from.normal());
-        if (depth < -.01 || depth > radius + .013) continue;
-        double inward = delta.dot(from.normal());
-        if (inward >= -1e-6
-            && entity.getDeltaMovement().dot(from.normal()) >= -1e-6
-            && !(from.normal().y > .9 && entity.onGround())) continue;
-        Vec3 contact = center.subtract(from.normal().scale(depth));
-        if (inside(from, contact) && fits(box, from)) {
-          var motion = entity.getDeltaMovement();
-          // Collision may already have removed the component into the supporting surface.
-          if (motion.dot(from.normal()) > inward)
-            motion = motion.add(from.normal().scale(inward - motion.dot(from.normal())));
-          transfer(level, route, entity, contact, motion);
-        }
+        var hit = contact(route, box, center.subtract(delta), PortalBoarding.velocity(entity), entity.onGround());
+        if (hit != null) transfer(level, route, entity, hit.point(), hit.motion());
       }
     }
     for (var player : server.getPlayerList().getPlayers())
       previous.put(player.getUUID(), new PlayerPosition(player.serverLevel(), player.position()));
+  }
+
+  record Contact(Vec3 point, Vec3 motion) {}
+
+  static Contact contact(GunPortals.Route route, AABB box, Vec3 start, Vec3 motion, boolean grounded) {
+    var face = route.from();
+    var normal = face.normal();
+    var path = new PortalSweep(route.previous(), route.entry(), start, box.getCenter());
+    var last = path.at(0);
+    double extent = radius(box, normal);
+    for (int step = 1; step <= path.steps(); step++) {
+      var next = path.at(step);
+      double before = last.subtract(face.center()).dot(normal);
+      double after = next.subtract(face.center()).dot(normal);
+      if (before >= -.01 && after <= extent + .013 && after <= before + 1e-6) {
+        double fraction = before <= extent || before == after ? 0 : Math.min(1, (before - extent) / (before - after));
+        var center = last.lerp(next, fraction);
+        var point = center.subtract(normal.scale(center.subtract(face.center()).dot(normal)));
+        var surface = route.entry() == null ? Vec3.ZERO : route.entry().velocityAt(point);
+        double speed = motion.subtract(surface).dot(normal);
+        double inward = (after - before) * path.steps();
+        if ((Math.min(speed, inward) < -1e-6 || normal.y > .9 && grounded)
+            && fits(box, face, point)) {
+          return new Contact(point, motion.add(normal.scale(Math.min(0, inward - speed))));
+        }
+      }
+      last = next;
+    }
+    return null;
   }
 
   @SubscribeEvent
@@ -106,9 +133,9 @@ public final class GunTraversal {
     for (var route : GunPortals.get(level.getServer()).routes(level.getServer())) {
       var from = route.from();
       if (from.dimension() == level.dimension()
-          && entity.getDeltaMovement().dot(from.normal()) < 0
+          && entity.getDeltaMovement().subtract(route.entry() == null ? Vec3.ZERO : route.entry().velocityAt(point)).dot(from.normal()) < 0
           && Math.abs(point.subtract(from.center()).dot(from.normal())) < .02
-          && inside(from, point)
+          && fits(entity.getBoundingBox(), from, point)
           && transfer(level, route, entity, point, entity.getDeltaMovement())) {
         event.setCanceled(true);
         return;
@@ -130,30 +157,29 @@ public final class GunTraversal {
     return x * x + y * y < 1.00001;
   }
 
-  private static boolean fits(AABB box, PortalEndpoint face) {
-    return radius(box, face.right()) <= face.width() / 2 + .01
-        && radius(box, face.up()) <= face.height() / 2 + .01;
+  private static boolean fits(AABB box, PortalEndpoint face, Vec3 point) {
+    var offset = point.subtract(face.center());
+    return inside(face, point)
+        && Math.abs(offset.dot(face.right())) + radius(box, face.right()) <= face.width() / 2 + .013
+        && Math.abs(offset.dot(face.up())) + radius(box, face.up()) <= face.height() / 2 + .013;
   }
 
   private static boolean transfer(
       ServerLevel level, GunPortals.Route route, Entity entity, Vec3 contact, Vec3 velocity) {
-    if (crossed.containsKey(entity.getUUID())) return false;
+    if (crossed.containsKey(entity.getUUID()) || PortalBoarding.cooling(entity)) return false;
     var box = entity.getBoundingBox();
     var to = route.to();
-    if (!fits(box, to)) return false;
+    if (!fits(box, to, route.point(contact))) return false;
     Vec3 desired = route.point(contact).add(to.normal().scale(radius(box, to.normal()) + .025));
     var shift = desired.subtract(box.getCenter());
     var arrival = box.move(shift);
-    if (!level.getWorldBorder().isWithinBounds(arrival) || !level.noCollision(entity, arrival))
-      return false;
+    if (!PortalBoarding.clear(entity, level, arrival, to.mount())) return false;
     Vec3 feet = entity.position().add(shift);
     var look = route.vector(entity.getLookAngle());
     float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z)),
         pitch = (float) Math.toDegrees(-Math.asin(Math.max(-1, Math.min(1, look.y))));
     if (!entity.teleportTo(level, feet.x, feet.y, feet.z, Set.of(), yaw, pitch)) return false;
-    entity.setDeltaMovement(route.vector(velocity));
-    entity.hurtMarked = true;
-    entity.fallDistance = 0;
+    PortalBoarding.arrive(entity, route.velocity(contact, velocity), to.mount());
     entity
         .getSelfAndPassengers()
         .forEach(e -> crossed.put(e.getUUID(), level.getServer().getTickCount()));

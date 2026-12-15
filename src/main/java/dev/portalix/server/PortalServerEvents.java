@@ -57,11 +57,14 @@ public final class PortalServerEvents {
   @SubscribeEvent
   public static void start(ServerStartingEvent e) {
     access = new GunAccess(e.getServer().getWorldPath(LevelResource.ROOT));
-    GunPortals.get(e.getServer()).reconcile(e.getServer());
+    var portals = GunPortals.get(e.getServer());
+    portals.reconcile(e.getServer());
+    art.arcane.portalforge.PortalBoarding.backedBy(e.getServer(), portals::owns);
   }
 
   @SubscribeEvent
   public static void stop(ServerStoppedEvent e) {
+    art.arcane.portalforge.PortalBoarding.backedBy(e.getServer(), null);
     access = null;
     shots.clear();
     cooldowns.clear();
