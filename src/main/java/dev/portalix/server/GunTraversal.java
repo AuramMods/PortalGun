@@ -69,9 +69,14 @@ public final class GunTraversal {
             local.distanceTo(route.entry().pivot()) * Math.max(0, 1 - cosine)
                 + route.entry().pivot().distanceTo(route.previous().pivot()));
       }
-      for (var entity :
-          level.getEntities(
-              (Entity) null, nearby, e -> e.isAlive() && !e.isPassenger() && !e.isSpectator())) {
+      var candidates = level.getEntities((Entity) null, nearby, GunTraversal::eligible);
+      for (var player : level.players()) {
+        var last = previous.get(player.getUUID());
+        if (last != null && last.level == level && eligible(player)
+            && sweptPast(nearby, player.getBoundingBox(), player.position().subtract(last.position)))
+          candidates.add(player);
+      }
+      for (var entity : candidates) {
         if (crossed.containsKey(entity.getUUID()) || PortalBoarding.cooling(entity)) continue;
         var box = entity.getBoundingBox();
         Vec3 center = box.getCenter();
@@ -93,6 +98,15 @@ public final class GunTraversal {
     }
     for (var player : server.getPlayerList().getPlayers())
       previous.put(player.getUUID(), new PlayerPosition(player.serverLevel(), player.position()));
+  }
+
+  private static boolean eligible(Entity entity) {
+    return entity.isAlive() && !entity.isPassenger() && !entity.isSpectator();
+  }
+
+  static boolean sweptPast(AABB nearby, AABB current, Vec3 movement) {
+    return !current.intersects(nearby) && movement.lengthSqr() < 1024
+        && current.expandTowards(movement.reverse()).intersects(nearby);
   }
 
   record Contact(Vec3 point, Vec3 motion) {}

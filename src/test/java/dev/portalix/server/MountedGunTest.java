@@ -43,6 +43,23 @@ class MountedGunTest {
   }
 
   @Test
+  void fastPlayerCrossingBetweenQueriesIsTestedOnceAndOnlyOnApproach() {
+    var nearby = AABB.ofSize(fixed.center(), 8, 8, 8);
+    var start = new Vec3(.5, .9, 7);
+    var movement = new Vec3(0, 0, -12);
+    var box = AABB.ofSize(start.add(movement), .6, 1.8, .6);
+    var route = new GunPortals.Route(fixed, fixed);
+    assertTrue(GunTraversal.sweptPast(nearby, box, movement));
+    var hit = GunTraversal.contact(route, box, start, Vec3.ZERO, false);
+    assertNotNull(hit);
+    assertEquals(-12, hit.motion().z, 1e-7);
+    assertFalse(GunTraversal.sweptPast(nearby, box.move(0, 0, 6), movement));
+    assertFalse(GunTraversal.sweptPast(nearby, box.move(7, 0, 0), movement));
+    assertFalse(GunTraversal.sweptPast(nearby, box, movement.scale(3)));
+    assertNull(GunTraversal.contact(route, box.move(movement.reverse()), box.getCenter(), Vec3.ZERO, false));
+  }
+
+  @Test
   void identicalLocalCellsOnDifferentShipsAreIndependent() {
     assertFalse(PortalSurface.overlapsPortal(first, fixed));
     assertFalse(PortalSurface.overlapsPortal(first, second));
